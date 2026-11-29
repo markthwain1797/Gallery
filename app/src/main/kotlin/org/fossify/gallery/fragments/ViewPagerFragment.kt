@@ -8,6 +8,8 @@ import android.view.MotionEvent
 import androidx.exifinterface.media.ExifInterface
 import androidx.fragment.app.Fragment
 import org.fossify.commons.extensions.*
+import org.fossify.gallery.remote.RemoteFileOps
+import org.fossify.gallery.remote.RemotePath
 import org.fossify.gallery.extensions.config
 import org.fossify.gallery.helpers.*
 import org.fossify.gallery.models.Medium
@@ -97,6 +99,10 @@ abstract class ViewPagerFragment : Fragment() {
 
     fun getPathToLoad(medium: Medium): String {
         val context = context ?: return medium.path
+        if (RemotePath.isRemote(medium.path)) {
+            // viewer widgets need a real file: use the downloaded copy once PhotoFragment has fetched it
+            return RemoteFileOps(context).cachedPath(medium.path) ?: medium.path
+        }
         return if (context.isPathOnOTG(medium.path)) {
             medium.path.getOTGPublicPath(context)
         } else {

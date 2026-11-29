@@ -1,5 +1,7 @@
 package org.fossify.gallery.helpers
 
+import org.fossify.gallery.databases.GalleryDatabase
+import org.fossify.gallery.remote.RemotePath
 import android.content.ContentResolver
 import android.content.Context
 import android.database.Cursor
@@ -34,6 +36,17 @@ class MediaFetcher(val context: Context) {
         val filterMedia = context.config.filterMedia
         if (filterMedia == 0) {
             return ArrayList()
+        }
+
+        if (RemotePath.isRemote(curPath)) {
+            // Remote albums are served from the index that RemoteIndexer keeps in sync; no filesystem scan
+            val remote = ArrayList(
+                GalleryDatabase.getInstance(context).MediumDao().getMediaFromPath(curPath)
+                    .filter { it.type and filterMedia != 0 }
+                    .onEach { it.isFavorite = favoritePaths.contains(it.path) }
+            )
+            sortMedia(remote, context.config.getFolderSorting(curPath))
+            return remote
         }
 
         val curMedia = ArrayList<Medium>()

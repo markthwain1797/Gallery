@@ -1,0 +1,46 @@
+package org.fossify.gallery.remote
+
+import androidx.room.ColumnInfo
+import androidx.room.Dao
+import androidx.room.Entity
+import androidx.room.Index
+import androidx.room.Insert
+import androidx.room.OnConflictStrategy
+import androidx.room.PrimaryKey
+import androidx.room.Query
+
+/**
+ * Remote-only data kept beside the regular `media` row (which stays untouched, so upstream merges stay easy):
+ * the etag drives incremental sync and cache invalidation, lat/lon feed a later map view.
+ */
+@Entity(tableName = "remote_media", indices = [Index(value = ["full_path"], unique = true)])
+data class RemoteMeta(
+    @PrimaryKey(autoGenerate = true) var id: Long?,
+    @ColumnInfo(name = "full_path") var path: String,
+    @ColumnInfo(name = "parent_path") var parentPath: String,
+    @ColumnInfo(name = "etag") var etag: String,
+    @ColumnInfo(name = "exif_checked") var exifChecked: Boolean,
+    @ColumnInfo(name = "latitude") var latitude: Double?,
+    @ColumnInfo(name = "longitude") var longitude: Double?,
+)
+
+@Dao
+interface RemoteMetaDao {
+    @Query("SELECT * FROM remote_media WHERE parent_path = :parent")
+    fun getByParent(parent: String): List<RemoteMeta>
+
+    @Query("SELECT * FROM remote_media WHERE full_path = :path")
+    fun get(path: String): RemoteMeta?
+
+    @Query("SELECT * FROM remote_media WHERE exif_checked = 0 LIMIT :limit")
+    fun getUnchecked(limit: Int): List<RemoteMeta>
+
+    @Query("SELECT * FROM remote_media WHERE latitude IS NOT NULL AND longitude IS NOT NULL")
+    fun getGeotagged(): List<RemoteMeta>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    fun insert(meta: RemoteMeta)
+
+    @Query("DELETE FROM remote_media WHERE full_path = :path")
+    fun delete(path: String)
+}

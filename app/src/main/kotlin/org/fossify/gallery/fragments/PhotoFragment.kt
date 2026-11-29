@@ -73,6 +73,8 @@ import org.fossify.commons.extensions.toast
 import org.fossify.commons.helpers.DEFAULT_ANIMATION_DURATION
 import org.fossify.commons.helpers.ensureBackgroundThread
 import org.fossify.commons.helpers.isRPlus
+import org.fossify.gallery.remote.RemoteFileOps
+import org.fossify.gallery.remote.RemotePath
 import org.fossify.gallery.R
 import org.fossify.gallery.activities.BaseViewerActivity
 import org.fossify.gallery.activities.PhotoActivity
@@ -422,6 +424,9 @@ class PhotoFragment : ViewPagerFragment() {
         }
 
         ensureBackgroundThread {
+            if (RemotePath.isRemote(mMedium.path)) {
+                context?.let { RemoteFileOps(it).materialize(mMedium.path) } // blocking download into the local cache
+            }
             mImageOrientation = getImageOrientation()
             activity?.runOnUiThread {
                 when {

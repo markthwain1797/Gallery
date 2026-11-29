@@ -67,6 +67,9 @@ import org.fossify.commons.extensions.toast
 import org.fossify.commons.extensions.updateTextColors
 import org.fossify.commons.helpers.DEFAULT_ANIMATION_DURATION
 import org.fossify.commons.helpers.ensureBackgroundThread
+import org.fossify.gallery.remote.RemoteClients
+import org.fossify.gallery.remote.RemotePath
+import org.fossify.gallery.remote.buildRemoteMediaSource
 import org.fossify.gallery.R
 import org.fossify.gallery.activities.BaseViewerActivity
 import org.fossify.gallery.activities.VideoActivity
@@ -476,28 +479,35 @@ class VideoFragment : ViewPagerFragment(), TextureView.SurfaceTextureListener,
         val shouldSkipInit = activity == null || mConfig.gestureVideoPlayer || mIsPanorama || mExoPlayer != null
         if (shouldSkipInit) return
 
-        val isContentUri = mMedium.path.startsWith("content://")
-        val uri = if (isContentUri) Uri.parse(mMedium.path) else Uri.fromFile(File(mMedium.path))
-        val dataSpec = DataSpec(uri)
-        val fileDataSource = if (isContentUri) {
-            ContentDataSource(requireContext())
+        val mediaSource: MediaSource = if (RemotePath.isRemote(mMedium.path)) {
+            // stream over authenticated HTTP range requests, nothing is downloaded up front
+            val client = RemoteClients.forPath(requireContext(), mMedium.path) ?: return
+            buildRemoteMediaSource(requireContext(), client, mMedium.path)
         } else {
-            FileDataSource()
-        }
+            val isContentUri = mMedium.path.startsWith("content://")
+            val uri = if (isContentUri) Uri.parse(mMedium.path) else Uri.fromFile(File(mMedium.path))
+            val dataSpec = DataSpec(uri)
+            val fileDataSource = if (isContentUri) {
+                ContentDataSource(requireContext())
+            } else {
+                FileDataSource()
+            }
 
-        try {
-            fileDataSource.open(dataSpec)
-        } catch (e: Exception) {
+            try {
+                fileDataSource.open(dataSpec)
+            } catch (e: Exception) {
+                fileDataSource.close()
+                activity?.showErrorToast(e)
+                return
+            }
+
+            val factory = DataSource.Factory { fileDataSource }
+            val localSource: MediaSource = ProgressiveMediaSource.Factory(factory)
+                .createMediaSource(MediaItem.fromUri(fileDataSource.uri!!))
+
             fileDataSource.close()
-            activity?.showErrorToast(e)
-            return
+            localSource
         }
-
-        val factory = DataSource.Factory { fileDataSource }
-        val mediaSource: MediaSource = ProgressiveMediaSource.Factory(factory)
-            .createMediaSource(MediaItem.fromUri(fileDataSource.uri!!))
-
-        fileDataSource.close()
 
         mPlayOnPrepared = true
 

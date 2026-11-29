@@ -14,6 +14,7 @@ androidx-constraintlayout = "2.2.1"
 androidx-documentfile = "1.1.0"
 #exif
 exif = "1.0.1"
+androidx-exifinterface = "1.4.1"
 #Room
 room = "2.8.5"
 #Fossify
@@ -46,12 +47,14 @@ app-build-kotlinJVMTarget = "17"
 #AndroidX
 androidx-lifecycle-runtime = { module = "androidx.lifecycle:lifecycle-runtime", version.ref = "androidx-lifecycle" }
 androidx-media3-exoplayer = { module = "androidx.media3:media3-exoplayer", version.ref = "media3Exoplayer" }
+androidx-media3-datasource-okhttp = { module = "androidx.media3:media3-datasource-okhttp", version.ref = "media3Exoplayer" }
 androidx-swiperefreshlayout = { module = "androidx.swiperefreshlayout:swiperefreshlayout", version.ref = "androidx-swiperefreshlayout" }
 androidx-constraintlayout = { module = "androidx.constraintlayout:constraintlayout", version.ref = "androidx-constraintlayout" }
 androidx-print = { module = "androidx.print:print", version.ref = "androidx-print" }
 androidx-documentfile = { module = "androidx.documentfile:documentfile", version.ref = "androidx-documentfile" }
 #exif
 exif = { module = "it.sephiroth.android.exif:library", version.ref = "exif" }
+androidx-exifinterface = { module = "androidx.exifinterface:exifinterface", version.ref = "androidx-exifinterface" }
 #Room
 androidx-room-runtime = { module = "androidx.room:room-runtime", version.ref = "room" }
 androidx-room-ktx = { module = "androidx.room:room-ktx", version.ref = "room" }
