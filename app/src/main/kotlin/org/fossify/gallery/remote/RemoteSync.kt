@@ -12,8 +12,13 @@ object RemoteSync {
     private val running = AtomicBoolean(false)
     private var lastRun = 0L
 
-    /** @param onChanged invoked on the worker thread when album contents changed (post to the UI yourself) */
-    fun syncAllAsync(context: Context, force: Boolean = false, onChanged: () -> Unit = {}) {
+    /** Callbacks run on the worker thread (post to the UI yourself). [onError] gets one line per failed account. */
+    fun syncAllAsync(
+        context: Context,
+        force: Boolean = false,
+        onError: (String) -> Unit = {},
+        onChanged: () -> Unit = {},
+    ) {
         val app = context.applicationContext
         if (!force && System.currentTimeMillis() - lastRun < MIN_INTERVAL_MS) return
         if (!running.compareAndSet(false, true)) return
@@ -24,6 +29,7 @@ object RemoteSync {
                     val client = RemoteClients.forAccount(app, account.id) ?: continue
                     val indexer = RemoteIndexer(app, account, client)
                     runCatching { if (indexer.sync().isNotEmpty()) changed = true }
+                        .onFailure { onError("${account.id}: ${it.javaClass.simpleName}: ${it.message}") }
                     // first sync is fast (listing only); dates/GPS follow in small batches
                     runCatching { while (indexer.enrichExif() > 0) changed = true }
                 }

@@ -87,7 +87,7 @@ class RemoteCache(context: Context) {
 
     fun forget(path: String) {
         val prefix = hash(path)
-        (thumbDir.listFiles().orEmpty() + originalDir.listFiles().orEmpty())
+        (thumbDir.listFiles().orEmpty().toList() + originalDir.listFiles().orEmpty().toList())
             .filter { it.name.startsWith(prefix) }.forEach { it.delete() }
     }
 

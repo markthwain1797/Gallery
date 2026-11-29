@@ -1,5 +1,6 @@
 package org.fossify.gallery.activities
 
+import org.fossify.gallery.remote.RemoteAccountDialog
 import org.fossify.gallery.remote.RemotePath
 import org.fossify.gallery.remote.RemoteSync
 import android.content.ClipData
@@ -299,7 +300,11 @@ class MainActivity : SimpleActivity(), DirectoryOperationsListener {
 
         refreshMenuItems()
 
-        RemoteSync.syncAllAsync(applicationContext) { runOnUiThread { refreshItems() } }
+        RemoteSync.syncAllAsync(
+            applicationContext,
+            onError = { msg -> runOnUiThread { toast("Remote sync failed: $msg") } },
+            onChanged = { runOnUiThread { refreshItems() } },
+        )
 
         if (mStoredAnimateGifs != config.animateGifs) {
             getRecyclerAdapter()?.updateAnimateGifs(config.animateGifs)
@@ -513,6 +518,7 @@ class MainActivity : SimpleActivity(), DirectoryOperationsListener {
                 R.id.column_count -> changeColumnCount()
                 R.id.set_as_default_folder -> setAsDefaultFolder()
                 R.id.more_apps_from_us -> launchMoreAppsFromUsIntent()
+                R.id.remote_accounts -> RemoteAccountDialog(this) { refreshItems() }.show()
                 R.id.settings -> launchSettings()
                 R.id.about -> launchAbout()
                 else -> return@setOnMenuItemClickListener false

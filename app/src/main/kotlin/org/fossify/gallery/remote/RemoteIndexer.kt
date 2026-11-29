@@ -152,6 +152,19 @@ class RemoteIndexer(context: Context, private val account: RemoteAccount, privat
     }.getOrNull()
 
     companion object {
+        /** Drops every indexed row of an account (after the account was removed). */
+        fun purge(context: Context, accountId: String) {
+            val db = GalleryDatabase.getInstance(context.applicationContext)
+            db.DirectoryDao().getAll().filter { RemotePath.isRemote(it.path) && RemotePath.accountId(it.path) == accountId }
+                .forEach { dir ->
+                    db.MediumDao().getMediaFromPath(dir.path).forEach {
+                        db.MediumDao().deleteMediumPath(it.path)
+                        db.RemoteMetaDao().delete(it.path)
+                    }
+                    db.DirectoryDao().deleteDirPath(dir.path)
+                }
+        }
+
         private const val EXIF_HEAD_BYTES = 64L * 1024 - 1
 
         private val IMAGES = setOf("jpg", "jpeg", "png", "webp", "heic", "heif", "avif", "bmp", "jxl")
