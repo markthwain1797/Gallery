@@ -10,6 +10,8 @@ import java.util.concurrent.atomic.AtomicBoolean
 object RemoteSync {
     private const val MIN_INTERVAL_MS = 5 * 60 * 1000L
     private val running = AtomicBoolean(false)
+
+    fun isRunning() = running.get()
     private var lastRun = 0L
 
     /** Callbacks run on the worker thread (post to the UI yourself). [onError] gets one line per failed account. */

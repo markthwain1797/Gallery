@@ -666,9 +666,8 @@ class MainActivity : SimpleActivity(), DirectoryOperationsListener {
             if (config.directorySorting and SORT_BY_DATE_MODIFIED != 0 || config.directorySorting and SORT_BY_DATE_TAKEN != 0) {
                 getDirectories()
             } else {
-                ensureBackgroundThread {
-                    gotDirectories(getCurrentlyDisplayedDirs())
-                }
+                // the adapter was just set to null, so its list is empty: reload from the DB instead
+                getDirectories()
             }
 
             getRecyclerAdapter()?.directorySorting = config.directorySorting

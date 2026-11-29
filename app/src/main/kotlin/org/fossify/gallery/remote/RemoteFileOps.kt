@@ -13,7 +13,7 @@ import java.io.File
  * meantime a [DavConflictException] is thrown and nothing is overwritten.
  */
 class RemoteFileOps(private val context: Context) {
-    private val db = GalleryDatabase.getInstance(context)
+    private val db get() = GalleryDatabase.getInstance(context.applicationContext)
     private val cache = RemoteCache(context)
 
     private fun client(path: String) =

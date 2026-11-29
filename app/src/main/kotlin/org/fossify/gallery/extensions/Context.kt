@@ -1,5 +1,6 @@
 package org.fossify.gallery.extensions
 
+import org.fossify.gallery.remote.RemotePath
 import android.annotation.SuppressLint
 import android.appwidget.AppWidgetManager
 import android.content.ComponentName
@@ -1020,6 +1021,7 @@ fun Context.removeInvalidDBDirectories(dirs: ArrayList<Directory>? = null) {
     dirsToCheck.filter {
         !it.areFavorites()
                 && !it.isRecycleBin()
+                && !RemotePath.isRemote(it.path)
                 && !getDoesFilePathExist(it.path, OTGPath)
                 && it.path != config.tempFolderPath
     }.forEach {

@@ -1,5 +1,6 @@
 package org.fossify.gallery.databases
 
+import org.fossify.gallery.remote.RemoteSync
 import android.content.Context
 import androidx.room.Database
 import androidx.room.Room
@@ -51,6 +52,10 @@ abstract class GalleryDatabase : RoomDatabase() {
         }
 
         fun destroyInstance() {
+            // a running remote sync keeps using the database; closing it underneath would abort the sync
+            if (RemoteSync.isRunning()) {
+                return
+            }
             if (db?.isOpen == true) {
                 db?.close()
             }

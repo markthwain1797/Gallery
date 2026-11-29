@@ -25,14 +25,16 @@ import java.util.Locale
  * [enrichExif] afterwards, from the first 64 KB of each file, so the first sync is fast even for huge libraries.
  */
 class RemoteIndexer(private val context: Context, private val account: RemoteAccount, private val client: WebDavClient) {
-    private val db = GalleryDatabase.getInstance(context.applicationContext)
-    private val mediaDao = db.MediumDao()
-    private val dirDao = db.DirectoryDao()
-    private val metaDao = db.RemoteMetaDao()
+    // Always fetched fresh: the app closes and re-opens the database when activities are destroyed
+    private val db get() = GalleryDatabase.getInstance(context.applicationContext)
+    private val mediaDao get() = db.MediumDao()
+    private val dirDao get() = db.DirectoryDao()
+    private val metaDao get() = db.RemoteMetaDao()
 
     /** @return directories that changed (so the UI knows what to refresh) */
     fun sync(): List<String> {
         val changed = ArrayList<String>()
+        knownDirs = dirDao.getAll().mapTo(HashSet()) { it.path }
         val queue = ArrayDeque(account.roots.map { "/" + it.trim('/') })
         val seen = HashSet<String>()
         while (queue.isNotEmpty()) {
@@ -59,6 +61,8 @@ class RemoteIndexer(private val context: Context, private val account: RemoteAcc
         syncDirectory(dir, entries.filter { !it.isDir })
         refreshDirectoryRow(dir)
     }
+
+    private var knownDirs: Set<String> = emptySet()
 
     private fun syncDirectory(dir: String, files: List<DavEntry>): Boolean {
         val dirPath = RemotePath.build(account.id, dir)
@@ -99,7 +103,11 @@ class RemoteIndexer(private val context: Context, private val account: RemoteAcc
             }
         }
 
-        if (changed) refreshDirectoryRow(dir)
+        // also rebuild the folder row when it went missing although nothing changed on the server
+        if (changed || (remote.isNotEmpty() && dirPath !in knownDirs)) {
+            refreshDirectoryRow(dir)
+            changed = true
+        }
         return changed
     }
 
@@ -129,11 +137,7 @@ class RemoteIndexer(private val context: Context, private val account: RemoteAcc
      * Flat view needs the whole path, otherwise "2024/cars" and "2025/cars" would both read "cars".
      */
     private fun displayName(dirPath: String): String =
-        if (context.config.groupDirectSubfolders) {
-            RemotePath.name(dirPath)
-        } else {
-            RemotePath.davPath(dirPath).trim('/')
-        }
+        nameFor(dirPath, account.roots, context.config.groupDirectSubfolders)
 
     private fun removeDirectory(dirPath: String) {
         mediaDao.getMediaFromPath(dirPath).forEach {
@@ -178,14 +182,33 @@ class RemoteIndexer(private val context: Context, private val account: RemoteAcc
     }.getOrNull()
 
     companion object {
+        /**
+         * Album name. Grouped view: last path segment. Flat view: path relative to the configured root folder
+         * (root "/Fotos" -> "Fotos", "/Fotos/2024/cars" -> "2024/cars"), so "2024/cars" and "2025/cars" differ.
+         */
+        fun nameFor(dirPath: String, roots: List<String>, grouped: Boolean): String {
+            if (grouped) return RemotePath.name(dirPath)
+            val dav = RemotePath.davPath(dirPath).trim('/')
+            val root = roots.map { it.trim('/') }
+                .filter { it.isNotEmpty() && (dav == it || dav.startsWith("$it/")) }
+                .maxByOrNull { it.length }
+            return when {
+                root == null -> dav
+                dav == root -> root.substringAfterLast('/')
+                else -> dav.removePrefix("$root/")
+            }
+        }
+
         /** Re-applies folder naming after the grouping setting changed. @return number of renamed folders */
         fun renameAll(context: Context): Int {
             val app = context.applicationContext
             val dirDao = GalleryDatabase.getInstance(app).DirectoryDao()
             val grouped = app.config.groupDirectSubfolders
+            val rootsByAccount = RemoteAccountStore(app).all().associate { it.id to it.roots }
             var n = 0
             dirDao.getAll().filter { RemotePath.isRemote(it.path) }.forEach { dir ->
-                val wanted = if (grouped) RemotePath.name(dir.path) else RemotePath.davPath(dir.path).trim('/')
+                val roots = rootsByAccount[RemotePath.accountId(dir.path)].orEmpty()
+                val wanted = nameFor(dir.path, roots, grouped)
                 if (dir.name != wanted) {
                     dirDao.insert(dir.copy(name = wanted, sortValue = ""))
                     n++
