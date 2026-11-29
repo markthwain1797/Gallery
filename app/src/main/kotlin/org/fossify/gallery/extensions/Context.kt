@@ -928,7 +928,7 @@ fun Context.getCachedMedia(
     ensureBackgroundThread {
         val mediaFetcher = MediaFetcher(this)
         val foldersToScan = if (path.isEmpty()) {
-            mediaFetcher.getFoldersToScan()
+            mediaFetcher.getFoldersToScan().apply { addAll(mediaFetcher.getRemoteFolders()) }
         } else {
             arrayListOf(path)
         }

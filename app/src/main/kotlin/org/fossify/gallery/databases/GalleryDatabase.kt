@@ -11,7 +11,7 @@ import org.fossify.gallery.models.*
 import org.fossify.gallery.remote.RemoteMeta
 import org.fossify.gallery.remote.RemoteMetaDao
 
-@Database(entities = [Directory::class, Medium::class, Widget::class, DateTaken::class, Favorite::class, RemoteMeta::class], version = 11)
+@Database(entities = [Directory::class, Medium::class, Widget::class, DateTaken::class, Favorite::class, RemoteMeta::class], version = 12)
 abstract class GalleryDatabase : RoomDatabase() {
 
     abstract fun DirectoryDao(): DirectoryDao
@@ -42,6 +42,7 @@ abstract class GalleryDatabase : RoomDatabase() {
                             .addMigrations(MIGRATION_8_9)
                             .addMigrations(MIGRATION_9_10)
                             .addMigrations(MIGRATION_10_11)
+                            .addMigrations(MIGRATION_11_12)
                             .build()
                     }
                 }
@@ -101,6 +102,15 @@ abstract class GalleryDatabase : RoomDatabase() {
             override fun migrate(database: SupportSQLiteDatabase) {
                 database.execSQL("CREATE TABLE IF NOT EXISTS `remote_media` (`id` INTEGER PRIMARY KEY AUTOINCREMENT, `full_path` TEXT NOT NULL, `parent_path` TEXT NOT NULL, `etag` TEXT NOT NULL, `exif_checked` INTEGER NOT NULL, `latitude` REAL, `longitude` REAL)")
                 database.execSQL("CREATE UNIQUE INDEX `index_remote_media_full_path` ON `remote_media` (`full_path`)")
+            }
+        }
+
+        // remote paths changed from "webdav://..." to "/webdav~/..."; the next sync re-creates everything
+        private val MIGRATION_11_12 = object : Migration(11, 12) {
+            override fun migrate(database: SupportSQLiteDatabase) {
+                database.execSQL("DELETE FROM media WHERE full_path LIKE 'webdav://%'")
+                database.execSQL("DELETE FROM directories WHERE path LIKE 'webdav://%'")
+                database.execSQL("DELETE FROM remote_media")
             }
         }
     }

@@ -93,11 +93,15 @@ class WebDavClient(account: RemoteAccount, private val http: OkHttpClient = defa
 
     /** Downloads to [dest] (via a temp file) and returns the etag the server reported for it. */
     fun download(davPath: String, dest: File): String? {
-        val tmp = File(dest.parentFile, "${dest.name}.part")
+        val tmp = File(dest.parentFile, "${dest.name}.${UUID.randomUUID()}.part")
         dest.parentFile?.mkdirs()
         get(davPath).use { resp ->
-            resp.body.byteStream().use { input -> tmp.outputStream().use { input.copyTo(it) } }
-            if (!tmp.renameTo(dest)) throw IOException("Cannot move $tmp to $dest")
+            try {
+                resp.body.byteStream().use { input -> tmp.outputStream().use { input.copyTo(it) } }
+                if (!tmp.renameTo(dest)) throw IOException("Cannot move $tmp to $dest")
+            } finally {
+                tmp.delete() // no-op after a successful rename
+            }
             return resp.header("ETag")
         }
     }

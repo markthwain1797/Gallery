@@ -94,6 +94,10 @@ class MediaFetcher(val context: Context) {
         return curMedia
     }
 
+    /** Paths of all indexed remote albums, for views that span every folder ("all media"). */
+    fun getRemoteFolders(): List<String> =
+        GalleryDatabase.getInstance(context).DirectoryDao().getAll().map { it.path }.filter { RemotePath.isRemote(it) }
+
     fun getFoldersToScan(): ArrayList<String> {
         return try {
             val OTGPath = context.config.OTGPath

@@ -1,5 +1,8 @@
 package org.fossify.gallery.activities
 
+import org.fossify.gallery.remote.RemoteLog
+import org.fossify.gallery.remote.RemoteFileOps
+import org.fossify.gallery.remote.RemotePath
 import android.app.WallpaperManager
 import android.content.Intent
 import android.graphics.Bitmap
@@ -1037,6 +1040,12 @@ class MediaActivity : SimpleActivity(), MediaOperationsListener {
     override fun tryDeleteFiles(fileDirItems: ArrayList<FileDirItem>, skipRecycleBin: Boolean) {
         val filtered = fileDirItems
             .filter { !getIsPathDirectory(it.path) && it.path.isMediaFile() } as ArrayList
+        val remoteItems = filtered.filter { RemotePath.isRemote(it.path) }
+        if (remoteItems.isNotEmpty()) {
+            filtered.removeAll(remoteItems.toSet())
+            deleteRemoteItems(remoteItems.map { it.path })
+        }
+
         if (filtered.isEmpty()) {
             return
         }
@@ -1068,6 +1077,27 @@ class MediaActivity : SimpleActivity(), MediaOperationsListener {
             )
             toast(deletingItems)
             deleteFilteredFiles(filtered)
+        }
+    }
+
+    /** Remote files are deleted on the server for good (no recycle bin). Failed ones reappear after the refresh. */
+    private fun deleteRemoteItems(paths: List<String>) {
+        toast("Deleting ${paths.size} remote file(s)...")
+        ensureBackgroundThread {
+            val ops = RemoteFileOps(this)
+            var failed = 0
+            paths.forEach {
+                try {
+                    ops.delete(it)
+                } catch (e: Exception) {
+                    failed++
+                    RemoteLog.e("delete $it", e)
+                }
+            }
+            runOnUiThread {
+                if (failed > 0) toast("Could not delete $failed file(s) on the server, see Remote diagnostics")
+                getMedia()
+            }
         }
     }
 

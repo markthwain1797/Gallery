@@ -19,7 +19,7 @@ import java.io.FileInputStream
 import java.io.InputStream
 
 /**
- * Teaches Glide to load `webdav://...` strings. Every existing `Glide.with(ctx).load(medium.path)` call in the
+ * Teaches Glide to load remote (`/webdav~/...`) paths. Every existing `Glide.with(ctx).load(medium.path)` call in the
  * app (grid thumbnails, viewer, video poster) therefore works for remote media without being touched.
  * Coexists with the app's existing AppGlideModule (SvgModule): library modules can be added freely.
  */
@@ -64,10 +64,14 @@ class WebDavGlideModule : LibraryGlideModule() {
                     wantsThumb -> cache.thumbnail(client, model, etag)
                     else -> cache.original(client, model, etag)
                 }
-                if (file == null) return callback.onLoadFailed(IllegalStateException("Cannot load $model"))
+                if (file == null) {
+                    RemoteLog.e("glide $model (${width}x$height): no file produced")
+                    return callback.onLoadFailed(IllegalStateException("Cannot load $model"))
+                }
                 stream = FileInputStream(file)
                 callback.onDataReady(stream)
             } catch (e: Exception) {
+                RemoteLog.e("glide $model", e)
                 callback.onLoadFailed(e)
             }
         }
@@ -84,6 +88,6 @@ class WebDavGlideModule : LibraryGlideModule() {
     }
 
     private companion object {
-        const val THUMB_MAX = 600
+        const val THUMB_MAX = 700
     }
 }

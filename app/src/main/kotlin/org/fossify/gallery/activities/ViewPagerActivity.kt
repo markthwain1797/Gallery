@@ -1,5 +1,8 @@
 package org.fossify.gallery.activities
 
+import org.fossify.gallery.remote.RemoteLog
+import org.fossify.gallery.remote.RemoteFileOps
+import org.fossify.gallery.remote.RemotePath
 import android.animation.Animator
 import android.animation.ValueAnimator
 import android.annotation.SuppressLint
@@ -451,7 +454,7 @@ class ViewPagerActivity : BaseViewerActivity(), ViewPager.OnPageChangeListener, 
             return
         }
 
-        if (!getDoesFilePathExist(mPath) && getPortraitPath() == "") {
+        if (!RemotePath.isRemote(mPath) && !getDoesFilePathExist(mPath) && getPortraitPath() == "") {
             finish()
             return
         }
@@ -1208,6 +1211,10 @@ class ViewPagerActivity : BaseViewerActivity(), ViewPager.OnPageChangeListener, 
     private fun deleteConfirmed(skipRecycleBin: Boolean) {
         val currentMedium = getCurrentMedium()
         val path = currentMedium?.path ?: return
+        if (RemotePath.isRemote(path)) {
+            deleteRemote(path)
+            return
+        }
         if (getIsPathDirectory(path) || !path.isMediaFile()) {
             return
         }
@@ -1247,6 +1254,34 @@ class ViewPagerActivity : BaseViewerActivity(), ViewPager.OnPageChangeListener, 
             }
         } else {
             handleDeletion(fileDirItem)
+        }
+    }
+
+    /** Remote files are deleted on the server for good (no recycle bin) and then dropped from the index. */
+    private fun deleteRemote(path: String) {
+        mIgnoredPaths.add(path)
+        val media = mMediaFiles.filter { !mIgnoredPaths.contains(it.path) } as ArrayList<Medium>
+        if (media.isNotEmpty()) {
+            runOnUiThread { refreshUI(media, false) }
+        }
+        if (media.size == 1) {
+            onPageSelected(0)
+        }
+
+        ensureBackgroundThread {
+            try {
+                RemoteFileOps(this).delete(path)
+                runOnUiThread {
+                    mIgnoredPaths.remove(path)
+                    if (media.isEmpty()) finish()
+                }
+            } catch (e: Exception) {
+                RemoteLog.e("delete $path", e)
+                runOnUiThread {
+                    mIgnoredPaths.remove(path)
+                    toast("Could not delete on the server: ${e.message}")
+                }
+            }
         }
     }
 

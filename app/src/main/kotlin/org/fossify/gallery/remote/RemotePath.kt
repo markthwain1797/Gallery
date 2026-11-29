@@ -2,11 +2,14 @@ package org.fossify.gallery.remote
 
 /**
  * Remote media is addressed with a synthetic path so the rest of the app (which keys everything on
- * a String `path`) keeps working: `webdav://<accountId>/<dav path>`.
- * Example: `webdav://home/Photos/2024/IMG_0001.jpg`
+ * a String `path`) keeps working: `/webdav~/<accountId>/<dav path>`.
+ * Example: `/webdav~/home/Photos/2024/IMG_0001.jpg`
+ *
+ * It deliberately looks like an ordinary absolute path: the app derives parents with `java.io.File(path).parent`
+ * (folder grouping), which would mangle a `scheme://` prefix. The folder never exists on disk.
  */
 object RemotePath {
-    const val SCHEME = "webdav://"
+    const val SCHEME = "/webdav~/"
 
     fun isRemote(path: String) = path.startsWith(SCHEME)
 

@@ -20,6 +20,8 @@ object RemoteSync {
         onChanged: () -> Unit = {},
     ) {
         val app = context.applicationContext
+        // cheap, unthrottled: re-applies folder naming if the "group direct subfolders" setting changed
+        Thread({ if (RemoteIndexer.renameAll(app) > 0) onChanged() }, "remote-rename").start()
         if (!force && System.currentTimeMillis() - lastRun < MIN_INTERVAL_MS) return
         if (!running.compareAndSet(false, true)) return
         Thread({
