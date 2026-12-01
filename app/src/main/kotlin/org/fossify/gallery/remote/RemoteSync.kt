@@ -35,7 +35,13 @@ object RemoteSync {
                     runCatching { if (indexer.sync().isNotEmpty()) changed = true }
                         .onFailure { onError("${account.id}: ${it.javaClass.simpleName}: ${it.message}") }
                     // first sync is fast (listing only); dates/GPS follow in small batches
-                    runCatching { while (indexer.enrichExif() > 0) changed = true }
+                    var batches = 0
+                    runCatching {
+                        while (indexer.enrichExif() > 0) {
+                            changed = true
+                            if (++batches % 10 == 0) onChanged() // let dates show up while a big library is still being read
+                        }
+                    }.onFailure { RemoteLog.e("enrich", it) }
                 }
                 lastRun = System.currentTimeMillis()
                 if (changed) onChanged()

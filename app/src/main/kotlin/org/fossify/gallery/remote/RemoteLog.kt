@@ -33,18 +33,35 @@ object RemoteLog {
     }
 
     @Synchronized
-    fun dump(): String = buildString {
+    fun dump(status: String = ""): String = buildString {
+        if (status.isNotEmpty()) append(status).append("\n\n")
         append("Counts: ").append(counters.entries.sortedBy { it.key }.joinToString { "${it.key}=${it.value}" }.ifEmpty { "none" })
         append("\n\n")
         append(lines.reversed().joinToString("\n").ifEmpty { "No errors recorded." })
     }
 
     fun show(activity: Activity) {
+        // the status line needs the database, which must not be touched on the UI thread
+        Thread {
+            val status = try {
+                val dao = org.fossify.gallery.databases.GalleryDatabase.getInstance(activity.applicationContext).RemoteMetaDao()
+                val total = dao.countAll()
+                val pending = dao.countUnchecked()
+                "Indexed remote files: $total, dates/GPS still to read: $pending" +
+                    if (RemoteSync.isRunning()) " (sync running)" else ""
+            } catch (e: Exception) {
+                "Status unavailable: ${e.message}"
+            }
+            activity.runOnUiThread { showDialog(activity, status) }
+        }.start()
+    }
+
+    private fun showDialog(activity: Activity, status: String) {
         val text = TextView(activity).apply {
             setTextIsSelectable(true)
             textSize = 11f
             setPadding(32, 16, 32, 0)
-            text = dump()
+            text = dump(status)
         }
         val scroll = android.widget.ScrollView(activity).apply { addView(text) }
         AlertDialog.Builder(activity)
@@ -52,7 +69,7 @@ object RemoteLog {
             .setView(scroll)
             .setPositiveButton("Copy") { _, _ ->
                 val cm = activity.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                cm.setPrimaryClip(ClipData.newPlainText("remote diagnostics", dump()))
+                cm.setPrimaryClip(ClipData.newPlainText("remote diagnostics", dump(status)))
                 Toast.makeText(activity, "Copied", Toast.LENGTH_SHORT).show()
             }
             .setNegativeButton(android.R.string.cancel, null)

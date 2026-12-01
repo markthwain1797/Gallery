@@ -26,6 +26,7 @@ data class DavEntry(
     val isDir: Boolean,
     val size: Long,
     val modified: Long,        // epoch millis, 0 if unknown
+    val created: Long,         // DAV:creationdate in epoch millis, 0 if the server does not report it
     val etag: String?,         // raw value, quotes kept (needed verbatim for If-Match)
     val contentType: String?,
 ) {
@@ -174,6 +175,7 @@ class WebDavClient(account: RemoteAccount, private val http: OkHttpClient = defa
         var dir = false
         var size = 0L
         var modified = 0L
+        var created = 0L
         var etag: String? = null
         var type: String? = null
     }
@@ -196,6 +198,7 @@ class WebDavClient(account: RemoteAccount, private val http: OkHttpClient = defa
                     "propstat" -> ps = Props()
                     "status" -> ps?.ok = p.nextText().contains(" 200")
                     "getlastmodified" -> ps?.modified = parseDate(p.nextText())
+                    "creationdate" -> ps?.created = parseCreation(p.nextText())
                     "getcontentlength" -> ps?.size = p.nextText().trim().toLongOrNull() ?: 0L
                     "getetag" -> ps?.etag = p.nextText().trim().removePrefix("W/")
                     "getcontenttype" -> ps?.type = p.nextText().trim()
@@ -212,6 +215,10 @@ class WebDavClient(account: RemoteAccount, private val http: OkHttpClient = defa
                             m.dir = m.dir || cur.dir
                             if (cur.size != 0L) m.size = cur.size
                             if (cur.modified != 0L) m.modified = cur.modified
+                            if (cur.created != 0L) {
+                                m.created = cur.created
+                                sawCreationDate = true
+                            }
                             cur.etag?.let { m.etag = it }
                             cur.type?.let { m.type = it }
                         }
@@ -221,7 +228,7 @@ class WebDavClient(account: RemoteAccount, private val http: OkHttpClient = defa
                         val h = href
                         val m = merged
                         if (h != null && m != null) {
-                            out += DavEntry(toDavPath(h), m.dir, m.size, m.modified, m.etag, m.type)
+                            out += DavEntry(toDavPath(h), m.dir, m.size, m.modified, m.created, m.etag, m.type)
                         }
                         href = null
                         merged = null
@@ -240,6 +247,18 @@ class WebDavClient(account: RemoteAccount, private val http: OkHttpClient = defa
         return "/" + path.trim('/')
     }
 
+    /** True once any listing contained DAV:creationdate, i.e. this server can tell creation from modification time. */
+    @Volatile
+    var sawCreationDate = false
+        private set
+
+    /** DAV:creationdate is ISO 8601 per RFC 4918; a few servers send an HTTP date instead. */
+    private fun parseCreation(s: String): Long = try {
+        OffsetDateTime.parse(s.trim()).toInstant().toEpochMilli()
+    } catch (e: Exception) {
+        parseDate(s)
+    }
+
     private fun parseDate(s: String): Long = try {
         OffsetDateTime.parse(s.trim(), DateTimeFormatter.RFC_1123_DATE_TIME).toInstant().toEpochMilli()
     } catch (e: Exception) {
@@ -248,7 +267,7 @@ class WebDavClient(account: RemoteAccount, private val http: OkHttpClient = defa
 
     companion object {
         private const val PROPFIND_BODY = """<?xml version="1.0" encoding="utf-8"?>
-<d:propfind xmlns:d="DAV:"><d:prop><d:resourcetype/><d:getcontentlength/><d:getlastmodified/><d:getetag/><d:getcontenttype/></d:prop></d:propfind>"""
+<d:propfind xmlns:d="DAV:"><d:prop><d:resourcetype/><d:getcontentlength/><d:getlastmodified/><d:getetag/><d:getcontenttype/><d:creationdate/></d:prop></d:propfind>"""
 
         val defaultHttp: OkHttpClient by lazy {
             OkHttpClient.Builder()

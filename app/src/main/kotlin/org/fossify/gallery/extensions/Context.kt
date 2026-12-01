@@ -200,6 +200,17 @@ fun Context.getSortedDirectories(source: ArrayList<Directory>): ArrayList<Direct
         return newDirsOrdered
     }
 
+    // remote folders carry no stored sort value (it depends on the current mode and would go stale)
+    dirs.filter { RemotePath.isRemote(it.path) }.forEach {
+        it.sortValue = when {
+            sorting and SORT_BY_SIZE != 0 -> it.size.toString()
+            sorting and SORT_BY_COUNT != 0 -> it.mediaCnt.toString()
+            sorting and SORT_BY_DATE_MODIFIED != 0 -> it.modified.toString()
+            sorting and SORT_BY_DATE_TAKEN != 0 -> it.taken.toString()
+            else -> "" // name and path: the comparator falls back to them
+        }
+    }
+
     dirs.sortWith { o1, o2 ->
         o1 as Directory
         o2 as Directory

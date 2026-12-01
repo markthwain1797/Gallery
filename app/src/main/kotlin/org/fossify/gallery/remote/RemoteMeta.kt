@@ -32,8 +32,15 @@ interface RemoteMetaDao {
     @Query("SELECT * FROM remote_media WHERE full_path = :path")
     fun get(path: String): RemoteMeta?
 
-    @Query("SELECT * FROM remote_media WHERE exif_checked = 0 LIMIT :limit")
-    fun getUnchecked(limit: Int): List<RemoteMeta>
+    @Query("SELECT * FROM remote_media WHERE exif_checked = 0 ORDER BY id LIMIT :limit OFFSET :offset")
+    fun getUnchecked(limit: Int, offset: Int): List<RemoteMeta>
+
+    @Query("SELECT COUNT(*) FROM remote_media WHERE exif_checked = 0")
+    fun countUnchecked(): Int
+
+    @Query("SELECT COUNT(*) FROM remote_media")
+    fun countAll(): Int
+
 
     @Query("SELECT * FROM remote_media WHERE latitude IS NOT NULL AND longitude IS NOT NULL")
     fun getGeotagged(): List<RemoteMeta>

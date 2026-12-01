@@ -2,10 +2,10 @@ package org.fossify.gallery.remote
 
 import android.content.Context
 import androidx.exifinterface.media.ExifInterface
+import android.media.MediaMetadataRetriever
 import android.net.ConnectivityManager
 import org.fossify.gallery.databases.GalleryDatabase
 import org.fossify.gallery.extensions.config
-import org.fossify.gallery.extensions.getDirectorySortingValue
 import org.fossify.gallery.helpers.LOCATION_REMOTE
 import org.fossify.gallery.helpers.TYPE_GIFS
 import org.fossify.gallery.helpers.TYPE_IMAGES
@@ -15,7 +15,11 @@ import org.fossify.gallery.helpers.TYPE_VIDEOS
 import org.fossify.gallery.models.Directory
 import org.fossify.gallery.models.Medium
 import java.text.SimpleDateFormat
+import java.util.Calendar
 import java.util.Locale
+import java.util.TimeZone
+import java.util.concurrent.Callable
+import java.util.concurrent.Executors
 
 /**
  * Mirrors a WebDAV tree into the app's own `media` / `directories` tables, so the existing UI (which reads
@@ -85,7 +89,8 @@ class RemoteIndexer(private val context: Context, private val account: RemoteAcc
             changed = true
             upserts += Medium(
                 id = null, name = entry.name, path = path, parentPath = dirPath,
-                modified = entry.modified, taken = entry.modified, size = entry.size, type = type,
+                modified = entry.modified, taken = entry.created.takeIf { it > 0 } ?: entry.modified,
+                size = entry.size, type = type,
                 videoDuration = 0, isFavorite = old?.isFavorite ?: false, deletedTS = 0L, mediaStoreId = 0L,
             )
             newMetas += RemoteMeta(metas[path]?.id, path, dirPath, etag, false, null, null)
@@ -127,7 +132,7 @@ class RemoteIndexer(private val context: Context, private val account: RemoteAcc
                 mediaCnt = media.size, modified = media.maxOf { it.modified }, taken = newest.taken,
                 size = size, location = LOCATION_REMOTE,
                 types = media.fold(0) { acc, m -> acc or m.type },
-                sortValue = context.getDirectorySortingValue(ArrayList(media), dirPath, name, size, media.size),
+                sortValue = "", // filled at sort time (getSortedDirectories): it depends on the current sort mode
             )
         )
     }
@@ -147,41 +152,122 @@ class RemoteIndexer(private val context: Context, private val account: RemoteAcc
         dirDao.deleteDirPath(dirPath)
     }
 
+    private var skipped = 0
+    private var meteredBudget = METERED_BUDGET
+
     /**
-     * Reads date taken and GPS for up to [limit] not-yet-checked images via a ranged GET of the first 64 KB
-     * (the EXIF block of JPEG/HEIC/WebP lives there). Videos and unreadable files are marked checked.
-     * @return how many files were processed; call again until it returns 0.
+     * Works out date taken (and GPS) for up to [limit] files that have not been looked at yet. Priority:
+     *  1. EXIF date, from a ranged GET of the first 64 KB (images) or the container metadata (videos)
+     *  2. a date in the file name (IMG_20190412_153000, 2019-04-12 ..., WhatsApp names)
+     *  3. the file's creation date, if the server reports one (DAV:creationdate)
+     *  Without any of these the date stays the server's modification time.
+     * Failed files are retried on the next sync. On metered networks only a small budget is processed.
+     * @return how many files were looked at; call again until it returns 0.
      */
-    fun enrichExif(limit: Int = 50): Int {
-        // 64 KB per file adds up over a big library: only do it on unmetered networks (Wi-Fi)
+    fun enrichExif(limit: Int = 64): Int {
         val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
-        if (cm.isActiveNetworkMetered) return 0
-        val todo = metaDao.getUnchecked(limit)
-        for (meta in todo) {
-            var taken: Long? = null
-            var lat: Double? = null
-            var lon: Double? = null
-            if (typeOf(meta.path) == TYPE_IMAGES) {
-                runCatching {
-                    client.get(RemotePath.davPath(meta.path), 0L..EXIF_HEAD_BYTES).use { resp ->
-                        val exif = ExifInterface(resp.body.byteStream())
-                        taken = exif.getAttribute(ExifInterface.TAG_DATETIME_ORIGINAL)?.let(::parseExifDate)
-                        exif.latLong?.let { lat = it[0]; lon = it[1] }
-                    }
-                }
-            }
-            taken?.let { mediaDao.updateFavoriteDateTaken(meta.path, it) } // despite the name: sets date_taken
-            metaDao.insert(meta.copy(exifChecked = true, latitude = lat, longitude = lon))
+        val metered = cm.isActiveNetworkMetered
+        if (metered && meteredBudget <= 0) return 0
+        val todo = metaDao.getUnchecked(limit, skipped)
+        if (todo.isEmpty()) return 0
+
+        val pool = Executors.newFixedThreadPool(PARALLEL)
+        val results = try {
+            todo.map { meta -> pool.submit(Callable { readMeta(meta) }) }.map { it.get() }
+        } finally {
+            pool.shutdown()
         }
+
+        db.runInTransaction {
+            for ((meta, r) in todo.zip(results)) {
+                if (!r.ok) {
+                    skipped++
+                    continue
+                }
+                r.taken?.let { mediaDao.updateFavoriteDateTaken(meta.path, it) }
+                metaDao.insert(meta.copy(exifChecked = true, latitude = r.lat, longitude = r.lon))
+            }
+        }
+        if (metered) meteredBudget -= todo.size
         todo.map { RemotePath.parent(it.path) }.distinct().forEach(::refreshDirectory)
         return todo.size
     }
 
-    private fun parseExifDate(s: String): Long? = runCatching {
-        SimpleDateFormat("yyyy:MM:dd HH:mm:ss", Locale.US).parse(s.trim())?.time
-    }.getOrNull()
+    private class MetaResult(val ok: Boolean, val taken: Long? = null, val lat: Double? = null, val lon: Double? = null)
+
+    private fun readMeta(meta: RemoteMeta): MetaResult {
+        val name = RemotePath.name(meta.path)
+        val davPath = RemotePath.davPath(meta.path)
+        return try {
+            var taken: Long? = null
+            var lat: Double? = null
+            var lon: Double? = null
+            when (typeOf(name)) {
+                TYPE_IMAGES -> client.get(davPath, 0L..EXIF_HEAD_BYTES).use { resp ->
+                    val exif = ExifInterface(resp.body.byteStream())
+                    taken = exif.dateTimeOriginal ?: exif.dateTimeDigitized ?: exif.dateTime
+                    exif.latLong?.let { lat = it[0]; lon = it[1] }
+                }
+                TYPE_VIDEOS -> taken = readVideoDate(davPath)
+            }
+            taken = taken?.takeIf { plausible(it) }
+                ?: dateFromName(name)
+                ?: creationDate(davPath)
+            MetaResult(true, taken, lat, lon)
+        } catch (e: Exception) {
+            RemoteLog.e("meta $davPath", e)
+            MetaResult(false)
+        }
+    }
+
+    /** Only asks the server when it has shown that it knows creation dates; otherwise it would be a wasted request. */
+    private fun creationDate(davPath: String): Long? {
+        if (!client.sawCreationDate) return null
+        return client.stat(davPath)?.created?.takeIf { it > 0 && plausible(it) }
+    }
+
+    private fun readVideoDate(davPath: String): Long? {
+        val retriever = MediaMetadataRetriever()
+        return try {
+            retriever.setDataSource(RangeMediaDataSource(client, davPath))
+            val raw = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DATE) ?: return null
+            SimpleDateFormat("yyyyMMdd'T'HHmmss", Locale.US).apply { timeZone = TimeZone.getTimeZone("UTC") }
+                .parse(raw.take(15))?.time
+        } catch (e: Exception) {
+            null
+        } finally {
+            retriever.release()
+        }
+    }
 
     companion object {
+        private const val PARALLEL = 4
+        private const val METERED_BUDGET = 200
+
+        private val NAME_DATE = Regex("""(?<!\d)((?:19|20)\d{2})[-_.]?(0[1-9]|1[0-2])[-_.]?(0[1-9]|[12]\d|3[01])(?!\d)""")
+        private val NAME_TIME = Regex("""^[T_\- ]?([01]\d|2[0-3])([0-5]\d)([0-5]\d)(?!\d)""")
+
+        private fun plausible(millis: Long): Boolean =
+            millis > 631152000000L && millis < System.currentTimeMillis() + 86_400_000L // 1990 .. tomorrow
+
+        /** IMG_20190412_153000.jpg, 2019-04-12 15.30.00.jpg, IMG-20190412-WA0001.jpg, PXL_20230508_... */
+        fun dateFromName(name: String): Long? {
+            val m = NAME_DATE.find(name) ?: return null
+            val (y, mo, d) = m.destructured
+            val time = NAME_TIME.find(name.substring(m.range.last + 1))
+            val cal = Calendar.getInstance().apply {
+                clear()
+                set(y.toInt(), mo.toInt() - 1, d.toInt(), 12, 0, 0)
+                if (time != null) {
+                    val (h, mi, s) = time.destructured
+                    set(Calendar.HOUR_OF_DAY, h.toInt())
+                    set(Calendar.MINUTE, mi.toInt())
+                    set(Calendar.SECOND, s.toInt())
+                }
+            }
+            return cal.timeInMillis.takeIf { plausible(it) }
+        }
+
         /**
          * Album name. Grouped view: last path segment. Flat view: path relative to the configured root folder
          * (root "/Fotos" -> "Fotos", "/Fotos/2024/cars" -> "2024/cars"), so "2024/cars" and "2025/cars" differ.

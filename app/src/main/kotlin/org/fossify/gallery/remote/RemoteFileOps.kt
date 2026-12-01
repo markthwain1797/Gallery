@@ -20,12 +20,15 @@ class RemoteFileOps(private val context: Context) {
         RemoteClients.forPath(context, path) ?: error("No account configured for $path")
 
     /** Local path of an already downloaded copy, or null (non-blocking; safe on the UI thread). */
-    fun cachedPath(path: String): String? =
-        cache.cachedOriginal(path, db.RemoteMetaDao().get(path)?.etag)?.path
+    fun cachedPath(path: String): String? {
+        val etag = knownEtags[path] ?: return null // filled by materialize(); no database access here
+        return cache.cachedOriginal(path, etag.ifEmpty { null })?.path
+    }
 
     /** Local file the editor / viewer can work on. */
     fun materialize(path: String): File? {
         val etag = db.RemoteMetaDao().get(path)?.etag
+        knownEtags[path] = etag.orEmpty()
         return cache.original(client(path), path, etag)
     }
 
@@ -38,6 +41,7 @@ class RemoteFileOps(private val context: Context) {
         val meta = db.RemoteMetaDao().get(path) ?: error("Not indexed: $path")
         c.replace(RemotePath.davPath(path), edited, mimeType, meta.etag)
         cache.forget(path)
+        knownEtags.remove(path)
         reindex(path) // picks up the new etag, size and mtime from the server
     }
 
@@ -73,6 +77,11 @@ class RemoteFileOps(private val context: Context) {
         db.RemoteMetaDao().delete(path)
         db.MediumDao().deleteMediumPath(path)
         reindexDirectory(RemotePath.parent(path))
+    }
+
+    private companion object {
+        /** path -> etag of the copy in the originals cache; lets the UI thread find it without touching Room */
+        val knownEtags = java.util.concurrent.ConcurrentHashMap<String, String>()
     }
 
     private fun reindex(path: String) = reindexDirectory(RemotePath.parent(path))
