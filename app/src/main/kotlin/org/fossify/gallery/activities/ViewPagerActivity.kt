@@ -1,5 +1,6 @@
 package org.fossify.gallery.activities
 
+import org.fossify.gallery.remote.RemoteProperties
 import org.fossify.gallery.remote.RemoteLog
 import org.fossify.gallery.remote.RemoteFileOps
 import org.fossify.gallery.remote.RemotePath
@@ -363,7 +364,10 @@ class ViewPagerActivity : BaseViewerActivity(), ViewPager.OnPageChangeListener, 
                 R.id.menu_print -> printFile()
                 R.id.menu_edit -> openEditor(getCurrentPath())
                 R.id.menu_properties -> showProperties()
-                R.id.menu_show_on_map -> showFileOnMap(getCurrentPath())
+                R.id.menu_show_on_map -> {
+                    val current = getCurrentPath()
+                    if (RemotePath.isRemote(current)) RemoteProperties.showOnMap(this, current) else showFileOnMap(current)
+                }
                 R.id.menu_rotate_right -> rotateImage(90)
                 R.id.menu_rotate_left -> rotateImage(-90)
                 R.id.menu_rotate_one_eighty -> rotateImage(180)
@@ -933,7 +937,11 @@ class ViewPagerActivity : BaseViewerActivity(), ViewPager.OnPageChangeListener, 
 
     private fun showProperties() {
         if (getCurrentMedium() != null) {
-            PropertiesDialog(this, getCurrentPath(), false)
+            if (RemotePath.isRemote(getCurrentPath())) {
+                RemoteProperties.show(this, getCurrentPath())
+            } else {
+                PropertiesDialog(this, getCurrentPath(), false)
+            }
         }
     }
 

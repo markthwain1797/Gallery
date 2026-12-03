@@ -12,7 +12,7 @@ import org.fossify.gallery.models.*
 import org.fossify.gallery.remote.RemoteMeta
 import org.fossify.gallery.remote.RemoteMetaDao
 
-@Database(entities = [Directory::class, Medium::class, Widget::class, DateTaken::class, Favorite::class, RemoteMeta::class], version = 13)
+@Database(entities = [Directory::class, Medium::class, Widget::class, DateTaken::class, Favorite::class, RemoteMeta::class], version = 14)
 abstract class GalleryDatabase : RoomDatabase() {
 
     abstract fun DirectoryDao(): DirectoryDao
@@ -45,6 +45,7 @@ abstract class GalleryDatabase : RoomDatabase() {
                             .addMigrations(MIGRATION_10_11)
                             .addMigrations(MIGRATION_11_12)
                             .addMigrations(MIGRATION_12_13)
+                            .addMigrations(MIGRATION_13_14)
                             .build()
                     }
                 }
@@ -108,6 +109,14 @@ abstract class GalleryDatabase : RoomDatabase() {
             override fun migrate(database: SupportSQLiteDatabase) {
                 database.execSQL("CREATE TABLE IF NOT EXISTS `remote_media` (`id` INTEGER PRIMARY KEY AUTOINCREMENT, `full_path` TEXT NOT NULL, `parent_path` TEXT NOT NULL, `etag` TEXT NOT NULL, `exif_checked` INTEGER NOT NULL, `latitude` REAL, `longitude` REAL)")
                 database.execSQL("CREATE UNIQUE INDEX `index_remote_media_full_path` ON `remote_media` (`full_path`)")
+            }
+        }
+
+        // remember where each date came from, and read everything again (the first run never got to read EXIF)
+        private val MIGRATION_13_14 = object : Migration(13, 14) {
+            override fun migrate(database: SupportSQLiteDatabase) {
+                database.execSQL("ALTER TABLE remote_media ADD COLUMN date_source INTEGER NOT NULL DEFAULT 0")
+                database.execSQL("UPDATE remote_media SET exif_checked = 0")
             }
         }
 

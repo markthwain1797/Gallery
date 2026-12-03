@@ -166,14 +166,18 @@ class RemoteCache(context: Context) {
 
     /** LRU by last-modified; touched on every hit. In-flight temp files are left alone. */
     private fun trim(dir: File, maxBytes: Long) {
-        val files = dir.listFiles()
+        // snapshot time and size first: other threads touch files while we sort, and a comparator that sees
+        // changing values makes TimSort throw
+        class Entry(val file: File, val time: Long, val size: Long)
+        val entries = dir.listFiles()
             ?.filter { !it.name.endsWith(".part") && !it.name.endsWith(".tmp") && !it.name.endsWith(".w") }
-            ?.sortedBy { it.lastModified() }?.toMutableList() ?: return
-        var total = files.sumOf { it.length() }
-        while (total > maxBytes && files.isNotEmpty()) {
-            val f = files.removeAt(0)
-            total -= f.length()
-            f.delete()
+            ?.map { Entry(it, it.lastModified(), it.length()) }
+            ?.sortedBy { it.time }?.toMutableList() ?: return
+        var total = entries.sumOf { it.size }
+        while (total > maxBytes && entries.isNotEmpty()) {
+            val e = entries.removeAt(0)
+            total -= e.size
+            e.file.delete()
         }
     }
 

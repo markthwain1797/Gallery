@@ -22,7 +22,16 @@ data class RemoteMeta(
     @ColumnInfo(name = "exif_checked") var exifChecked: Boolean,
     @ColumnInfo(name = "latitude") var latitude: Double?,
     @ColumnInfo(name = "longitude") var longitude: Double?,
+    /** where the date taken came from, one of SOURCE_* */
+    @ColumnInfo(name = "date_source", defaultValue = "0") var dateSource: Int = SOURCE_MODIFIED,
 )
+
+const val SOURCE_MODIFIED = 0 // nothing better found: the server's modification time
+const val SOURCE_EXIF = 1
+const val SOURCE_NAME = 2
+const val SOURCE_CREATION = 3
+
+data class SourceCount(val source: Int, val n: Int)
 
 @Dao
 interface RemoteMetaDao {
@@ -34,6 +43,9 @@ interface RemoteMetaDao {
 
     @Query("SELECT * FROM remote_media WHERE exif_checked = 0 ORDER BY id LIMIT :limit OFFSET :offset")
     fun getUnchecked(limit: Int, offset: Int): List<RemoteMeta>
+
+    @Query("SELECT date_source AS source, COUNT(*) AS n FROM remote_media WHERE exif_checked = 1 GROUP BY date_source")
+    fun countBySource(): List<SourceCount>
 
     @Query("SELECT COUNT(*) FROM remote_media WHERE exif_checked = 0")
     fun countUnchecked(): Int

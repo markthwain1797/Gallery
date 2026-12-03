@@ -165,8 +165,7 @@ class RemoteIndexer(private val context: Context, private val account: RemoteAcc
      * @return how many files were looked at; call again until it returns 0.
      */
     fun enrichExif(limit: Int = 64): Int {
-        val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
-        val metered = cm.isActiveNetworkMetered
+        val metered = isMetered()
         if (metered && meteredBudget <= 0) return 0
         val todo = metaDao.getUnchecked(limit, skipped)
         if (todo.isEmpty()) return 0
@@ -185,7 +184,9 @@ class RemoteIndexer(private val context: Context, private val account: RemoteAcc
                     continue
                 }
                 r.taken?.let { mediaDao.updateFavoriteDateTaken(meta.path, it) }
-                metaDao.insert(meta.copy(exifChecked = true, latitude = r.lat, longitude = r.lon))
+                metaDao.insert(
+                    meta.copy(exifChecked = true, latitude = r.lat, longitude = r.lon, dateSource = r.source)
+                )
             }
         }
         if (metered) meteredBudget -= todo.size
@@ -193,7 +194,13 @@ class RemoteIndexer(private val context: Context, private val account: RemoteAcc
         return todo.size
     }
 
-    private class MetaResult(val ok: Boolean, val taken: Long? = null, val lat: Double? = null, val lon: Double? = null)
+    private class MetaResult(
+        val ok: Boolean,
+        val taken: Long? = null,
+        val lat: Double? = null,
+        val lon: Double? = null,
+        val source: Int = SOURCE_MODIFIED,
+    )
 
     private fun readMeta(meta: RemoteMeta): MetaResult {
         val name = RemotePath.name(meta.path)
@@ -204,20 +211,39 @@ class RemoteIndexer(private val context: Context, private val account: RemoteAcc
             var lon: Double? = null
             when (typeOf(name)) {
                 TYPE_IMAGES -> client.get(davPath, 0L..EXIF_HEAD_BYTES).use { resp ->
-                    val exif = ExifInterface(resp.body.byteStream())
-                    taken = exif.dateTimeOriginal ?: exif.dateTimeDigitized ?: exif.dateTime
-                    exif.latLong?.let { lat = it[0]; lon = it[1] }
+                    try { // an unreadable EXIF block is "no EXIF", not a reason to retry forever
+                        val exif = ExifInterface(resp.body.byteStream())
+                        taken = exif.dateTimeOriginal ?: exif.dateTimeDigitized ?: exif.dateTime
+                        exif.latLong?.let { lat = it[0]; lon = it[1] }
+                    } catch (e: Exception) {
+                        if (e is DavException) throw e
+                    }
                 }
                 TYPE_VIDEOS -> taken = readVideoDate(davPath)
             }
-            taken = taken?.takeIf { plausible(it) }
-                ?: dateFromName(name)
-                ?: creationDate(davPath)
-            MetaResult(true, taken, lat, lon)
+            val exifDate = taken?.takeIf { plausible(it) }
+            val nameDate = if (exifDate == null) dateFromName(name) else null
+            val creation = if (exifDate == null && nameDate == null) creationDate(davPath) else null
+            when {
+                exifDate != null -> MetaResult(true, exifDate, lat, lon, SOURCE_EXIF)
+                nameDate != null -> MetaResult(true, nameDate, lat, lon, SOURCE_NAME)
+                creation != null -> MetaResult(true, creation, lat, lon, SOURCE_CREATION)
+                else -> MetaResult(true, null, lat, lon, SOURCE_MODIFIED)
+            }
+        } catch (e: DavException) {
+            RemoteLog.e("meta $davPath", e)
+            // a missing/forbidden file will not get better by retrying; server errors might
+            MetaResult(ok = e.code in 400..499)
         } catch (e: Exception) {
             RemoteLog.e("meta $davPath", e)
             MetaResult(false)
         }
+    }
+
+    private fun isMetered(): Boolean = try {
+        (context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager).isActiveNetworkMetered
+    } catch (e: Exception) {
+        false // cannot tell: do not block reading
     }
 
     /** Only asks the server when it has shown that it knows creation dates; otherwise it would be a wasted request. */
@@ -241,7 +267,7 @@ class RemoteIndexer(private val context: Context, private val account: RemoteAcc
     }
 
     companion object {
-        private const val PARALLEL = 4
+        private const val PARALLEL = 6
         private const val METERED_BUDGET = 200
 
         private val NAME_DATE = Regex("""(?<!\d)((?:19|20)\d{2})[-_.]?(0[1-9]|1[0-2])[-_.]?(0[1-9]|[12]\d|3[01])(?!\d)""")

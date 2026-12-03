@@ -1,5 +1,7 @@
 package org.fossify.gallery.adapters
 
+import org.fossify.gallery.remote.RemoteProperties
+import org.fossify.gallery.remote.RemotePath
 import android.content.Intent
 import android.content.pm.ShortcutInfo
 import android.content.pm.ShortcutManager
@@ -278,6 +280,10 @@ class MediaAdapter(
     private fun showProperties() {
         if (selectedKeys.size <= 1) {
             val path = getFirstSelectedItemPath() ?: return
+            if (RemotePath.isRemote(path)) {
+                RemoteProperties.show(activity, path)
+                return
+            }
             PropertiesDialog(activity, path, config.shouldShowHidden)
         } else {
             val paths = getSelectedPaths()

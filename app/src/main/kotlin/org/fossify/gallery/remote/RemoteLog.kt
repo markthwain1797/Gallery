@@ -47,8 +47,12 @@ object RemoteLog {
                 val dao = org.fossify.gallery.databases.GalleryDatabase.getInstance(activity.applicationContext).RemoteMetaDao()
                 val total = dao.countAll()
                 val pending = dao.countUnchecked()
-                "Indexed remote files: $total, dates/GPS still to read: $pending" +
-                    if (RemoteSync.isRunning()) " (sync running)" else ""
+                val by = dao.countBySource().associate { it.source to it.n }
+                "Indexed remote files: $total, still to read: $pending" +
+                    (if (RemoteSync.isRunning()) " (sync running)" else "") +
+                    "\nDate found via: EXIF ${by[SOURCE_EXIF] ?: 0}, file name ${by[SOURCE_NAME] ?: 0}, " +
+                    "server creation date ${by[SOURCE_CREATION] ?: 0}, nothing (server modification date shown) " +
+                    "${by[SOURCE_MODIFIED] ?: 0}"
             } catch (e: Exception) {
                 "Status unavailable: ${e.message}"
             }
