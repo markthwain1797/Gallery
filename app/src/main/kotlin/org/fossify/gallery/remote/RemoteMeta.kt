@@ -47,6 +47,9 @@ interface RemoteMetaDao {
     @Query("SELECT date_source AS source, COUNT(*) AS n FROM remote_media WHERE exif_checked = 1 GROUP BY date_source")
     fun countBySource(): List<SourceCount>
 
+    @Query("SELECT full_path FROM remote_media WHERE exif_checked = 1 AND date_source = 0 ORDER BY RANDOM() LIMIT :n")
+    fun sampleUndated(n: Int): List<String>
+
     @Query("SELECT COUNT(*) FROM remote_media WHERE exif_checked = 0")
     fun countUnchecked(): Int
 

@@ -1,5 +1,7 @@
 package org.fossify.gallery.extensions
 
+import org.fossify.gallery.remote.RemoteProperties
+import org.fossify.gallery.remote.RemotePath
 import android.app.Activity
 import android.content.ContentProviderOperation
 import android.content.ContentValues
@@ -928,6 +930,10 @@ fun Activity.getShortcutImage(tmb: String, drawable: Drawable, callback: () -> U
 }
 
 fun Activity.showFileOnMap(path: String) {
+    if (RemotePath.isRemote(path)) {
+        RemoteProperties.showOnMap(this, path)
+        return
+    }
     val exif = try {
         if (path.startsWith("content://")) {
             ExifInterface(contentResolver.openInputStream(path.toUri())!!)

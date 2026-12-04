@@ -177,6 +177,15 @@ class RemoteIndexer(private val context: Context, private val account: RemoteAcc
             pool.shutdown()
         }
 
+        // one log line per kind of failure, not one per file (a lost connection fails a whole batch in a second)
+        todo.zip(results).filter { !it.second.ok }.groupBy { it.second.error }.forEach { (error, items) ->
+            RemoteLog.e("meta ${items.size}x $error, e.g. ${RemotePath.davPath(items.first().first.path)}")
+        }
+        if (results.all { !it.ok }) {
+            RemoteLog.e("enrich stopped: the whole batch failed, will retry on the next sync")
+            return 0
+        }
+
         db.runInTransaction {
             for ((meta, r) in todo.zip(results)) {
                 if (!r.ok) {
@@ -190,6 +199,7 @@ class RemoteIndexer(private val context: Context, private val account: RemoteAcc
             }
         }
         if (metered) meteredBudget -= todo.size
+        RemoteSyncService.progress(context, "Reading photo dates: ${metaDao.countUnchecked()} files left")
         todo.map { RemotePath.parent(it.path) }.distinct().forEach(::refreshDirectory)
         return todo.size
     }
@@ -200,6 +210,7 @@ class RemoteIndexer(private val context: Context, private val account: RemoteAcc
         val lat: Double? = null,
         val lon: Double? = null,
         val source: Int = SOURCE_MODIFIED,
+        val error: String? = null,
     )
 
     private fun readMeta(meta: RemoteMeta): MetaResult {
@@ -231,12 +242,10 @@ class RemoteIndexer(private val context: Context, private val account: RemoteAcc
                 else -> MetaResult(true, null, lat, lon, SOURCE_MODIFIED)
             }
         } catch (e: DavException) {
-            RemoteLog.e("meta $davPath", e)
             // a missing/forbidden file will not get better by retrying; server errors might
-            MetaResult(ok = e.code in 400..499)
+            MetaResult(ok = e.code in 400..499, error = "HTTP ${e.code}")
         } catch (e: Exception) {
-            RemoteLog.e("meta $davPath", e)
-            MetaResult(false)
+            MetaResult(false, error = "${e.javaClass.simpleName}: ${e.message}")
         }
     }
 

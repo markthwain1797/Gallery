@@ -26,10 +26,16 @@ object RemoteSync {
         Thread({ if (RemoteIndexer.renameAll(app) > 0) onChanged() }, "remote-rename").start()
         if (!force && System.currentTimeMillis() - lastRun < MIN_INTERVAL_MS) return
         if (!running.compareAndSet(false, true)) return
+        val accounts = RemoteAccountStore(app).all()
+        if (accounts.isEmpty()) {
+            running.set(false)
+            return
+        }
+        RemoteSyncService.start(app)
         Thread({
             try {
                 var changed = false
-                for (account in RemoteAccountStore(app).all()) {
+                for (account in accounts) {
                     val client = RemoteClients.forAccount(app, account.id) ?: continue
                     val indexer = RemoteIndexer(app, account, client)
                     runCatching { if (indexer.sync().isNotEmpty()) changed = true }
@@ -47,6 +53,7 @@ object RemoteSync {
                 if (changed) onChanged()
             } finally {
                 running.set(false)
+                RemoteSyncService.stop(app)
             }
         }, "remote-sync").start()
     }

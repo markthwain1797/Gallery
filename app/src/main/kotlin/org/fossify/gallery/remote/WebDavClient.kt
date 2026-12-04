@@ -1,5 +1,6 @@
 package org.fossify.gallery.remote
 
+import okhttp3.Dispatcher
 import android.net.Uri
 import android.util.Xml
 import okhttp3.Credentials
@@ -274,6 +275,7 @@ class WebDavClient(account: RemoteAccount, private val http: OkHttpClient = defa
                 .connectTimeout(15, TimeUnit.SECONDS)
                 .readTimeout(60, TimeUnit.SECONDS)
                 .writeTimeout(120, TimeUnit.SECONDS)
+                .dispatcher(Dispatcher().apply { maxRequests = 48; maxRequestsPerHost = 16 }) // default is 5 per host
                 .build()
         }
     }

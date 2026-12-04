@@ -52,7 +52,10 @@ object RemoteLog {
                     (if (RemoteSync.isRunning()) " (sync running)" else "") +
                     "\nDate found via: EXIF ${by[SOURCE_EXIF] ?: 0}, file name ${by[SOURCE_NAME] ?: 0}, " +
                     "server creation date ${by[SOURCE_CREATION] ?: 0}, nothing (server modification date shown) " +
-                    "${by[SOURCE_MODIFIED] ?: 0}"
+                    "${by[SOURCE_MODIFIED] ?: 0}" +
+                    dao.sampleUndated(12).takeIf { it.isNotEmpty() }
+                        ?.joinToString("\n  ", prefix = "\nExamples without a date:\n  ") { RemotePath.davPath(it) }
+                        .orEmpty()
             } catch (e: Exception) {
                 "Status unavailable: ${e.message}"
             }
