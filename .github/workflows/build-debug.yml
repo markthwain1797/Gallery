@@ -1,5 +1,11 @@
 # Put this at .github/workflows/build-debug.yml in your fork.
-# Builds a debug APK on GitHub's runners (Android SDK and network included), so no local Android setup is needed.
+# Builds a debug APK on GitHub's runners (Android SDK and network included).
+#
+# Signing: for new APKs to install OVER the old one, every build must use the same debug key. This workflow uses,
+# in this order:
+#   1. a tracked file named debug.keystore anywhere in the repo (alias androiddebugkey, password android), or
+#   2. the repository secret DEBUG_KEYSTORE_BASE64 (see SIGNING.md)
+# The log prints the key's SHA-256 fingerprint: it must be identical in every run, otherwise updates will fail.
 name: Build debug APK
 
 on:
@@ -10,15 +16,41 @@ on:
 jobs:
     build:
         runs-on: ubuntu-latest
+        env:
+            DEBUG_KEYSTORE_BASE64: ${{ secrets.DEBUG_KEYSTORE_BASE64 }}
         steps:
-            - uses: actions/checkout@v4
-            - uses: actions/setup-java@v4
+            - uses: actions/checkout@v5
+            - uses: actions/setup-java@v5
               with:
                   distribution: temurin
                   java-version: 21
             - uses: gradle/actions/setup-gradle@v4
+              with:
+                  cache-disabled: true # a stale dependency cache is a suspect for 'plugin was not found' errors
+            - name: Use fixed debug keystore
+              run: |
+                  mkdir -p ~/.android
+                  tracked=$(git ls-files | grep -E '(^|/)debug\.keystore$' | head -1 || true)
+                  if [ -n "$tracked" ]; then
+                      echo "Using keystore from repo: $tracked"
+                      cp "$tracked" ~/.android/debug.keystore
+                  elif [ -n "$DEBUG_KEYSTORE_BASE64" ]; then
+                      echo "Using keystore from secret DEBUG_KEYSTORE_BASE64"
+                      echo "$DEBUG_KEYSTORE_BASE64" | base64 -d > ~/.android/debug.keystore
+                  else
+                      echo "::warning::No fixed debug keystore found: each build gets a random key and cannot update the installed app"
+                  fi
+                  if [ -f ~/.android/debug.keystore ]; then
+                      keytool -list -keystore ~/.android/debug.keystore -storepass android | grep -iE "alias|SHA-?256" || true
+                  fi
             - name: Build
-              run: ./gradlew assembleFossDebug --stacktrace
+              # every build gets a higher versionCode (the project's fixed 50 would make all builds look identical)
+              run: ./gradlew assembleFossDebug --stacktrace --refresh-dependencies -PVERSION_CODE=$((1000 + GITHUB_RUN_NUMBER))
+            - name: Show APK signing certificate
+              run: |
+                  apk=$(ls app/build/outputs/apk/foss/debug/*.apk | head -1)
+                  tools=$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)
+                  "${tools}apksigner" verify --print-certs "$apk" | grep -i "SHA-256" || true
             - uses: actions/upload-artifact@v4
               if: always()
               with:
