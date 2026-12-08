@@ -23,6 +23,11 @@ fun hasSigningVars(): Boolean {
             && providers.environmentVariable("SIGNING_STORE_PASSWORD").orNull != null
 }
 
+// CI: sign debug builds with a fixed key, so every build can be installed as an update of the previous one.
+// Set DEBUG_KEYSTORE_PATH (and optionally DEBUG_KEY_ALIAS) to enable; the store and key password must be "android".
+val ciDebugKeystore: String? = providers.environmentVariable("DEBUG_KEYSTORE_PATH").orNull
+val ciDebugKeyAlias: String = providers.environmentVariable("DEBUG_KEY_ALIAS").getOrElse("androiddebugkey")
+
 val baseVersionCode = project.property("VERSION_CODE").toString().toInt()
 val abiCodes = mapOf("armeabi-v7a" to 1, "arm64-v8a" to 2, "x86" to 3, "x86_64" to 4)
 val abiSplits = providers.gradleProperty("ABI_SPLITS").map(String::toBoolean).getOrElse(false)
@@ -43,6 +48,14 @@ android {
     }
 
     signingConfigs {
+        if (ciDebugKeystore != null) {
+            register("ciDebug") {
+                storeFile = file(ciDebugKeystore)
+                storePassword = "android"
+                keyAlias = ciDebugKeyAlias
+                keyPassword = "android"
+            }
+        }
         if (keystorePropertiesFile.exists()) {
             register("release") {
                 keyAlias = keystoreProperties.getProperty("keyAlias")
@@ -70,6 +83,9 @@ android {
     buildTypes {
         debug {
             applicationIdSuffix = ".debug"
+            if (ciDebugKeystore != null) {
+                signingConfig = signingConfigs.getByName("ciDebug")
+            }
         }
         release {
             isMinifyEnabled = true
