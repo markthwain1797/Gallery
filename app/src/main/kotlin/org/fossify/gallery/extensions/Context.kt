@@ -1,5 +1,6 @@
 package org.fossify.gallery.extensions
 
+import org.fossify.gallery.remote.RemoteDedup
 import org.fossify.gallery.remote.RemotePath
 import android.annotation.SuppressLint
 import android.appwidget.AppWidgetManager
@@ -265,6 +266,13 @@ fun Context.getSortedDirectories(source: ArrayList<Directory>): ArrayList<Direct
         }
         result
     }
+
+    // local folders first, remote ones after them, whatever the sort order (a stable partition keeps the sorting)
+    val localDirs = dirs.filter { !RemotePath.isRemote(it.path) }
+    val remoteDirs = dirs.filter { RemotePath.isRemote(it.path) }
+    dirs.clear()
+    dirs.addAll(localDirs)
+    dirs.addAll(remoteDirs)
 
     return movePinnedDirectoriesToFront(dirs)
 }
@@ -976,6 +984,10 @@ fun Context.getCachedMedia(
 
         if (!shouldShowHidden) {
             media = media.filter { !it.path.contains("/.") } as ArrayList<Medium>
+        }
+
+        if (path.isEmpty()) {
+            media = RemoteDedup.apply(this, media)
         }
 
         val filterMedia = config.filterMedia

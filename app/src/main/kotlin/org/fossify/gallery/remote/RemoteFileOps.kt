@@ -45,6 +45,23 @@ class RemoteFileOps(private val context: Context) {
         reindex(path) // picks up the new etag, size and mtime from the server
     }
 
+    /** Stores [edited] as [newName] in the folder of [path]. Never overwrites: throws DavConflictException if it exists. */
+    fun saveAs(path: String, edited: File, mimeType: String, newName: String) {
+        val c = client(path)
+        val dir = RemotePath.davPath(RemotePath.parent(path))
+        val target = "$dir/$newName"
+        if (c.stat(target) != null) throw DavConflictException(target)
+        val tmp = "$dir/.upload-${java.util.UUID.randomUUID()}.tmp"
+        c.put(tmp, edited, mimeType)
+        try {
+            c.move(tmp, target, overwrite = false)
+        } catch (e: Exception) {
+            runCatching { c.delete(tmp) }
+            throw e
+        }
+        reindex(path) // the new file appears in the same album
+    }
+
     /** Rewrites EXIF fields of a remote JPEG without re-encoding pixels. [edit] mutates the local copy. */
     fun editExif(path: String, edit: (ExifInterface) -> Unit) {
         val local = materialize(path) ?: error("Cannot download $path")

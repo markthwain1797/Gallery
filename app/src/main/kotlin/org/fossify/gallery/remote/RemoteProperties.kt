@@ -57,6 +57,7 @@ object RemoteProperties {
 
     private fun readExif(activity: Activity, path: String): ExifInterface? {
         val client = RemoteClients.forPath(activity, path) ?: return null
+        if (RemoteIndexer.isHeic(path)) return try { HeicExif.read(client, RemotePath.davPath(path)) } catch (e: Exception) { null }
         return client.get(RemotePath.davPath(path), 0L until HEAD_BYTES).use { resp ->
             try {
                 ExifInterface(resp.body.byteStream())

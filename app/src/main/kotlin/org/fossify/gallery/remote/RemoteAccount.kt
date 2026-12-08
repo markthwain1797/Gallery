@@ -44,6 +44,38 @@ class RemoteAccountStore(context: Context) {
 
     fun get(id: String) = all().firstOrNull { it.id == id }
 
+    /** For the settings export: everything except passwords (they are bound to this device's keystore). */
+    fun exportJson(): String {
+        val arr = JSONArray()
+        all().forEach {
+            arr.put(
+                JSONObject().put("id", it.id).put("baseUrl", it.baseUrl).put("username", it.username)
+                    .put("roots", JSONArray(it.roots))
+            )
+        }
+        return arr.toString()
+    }
+
+    /** Imports accounts from a settings file. Existing passwords are kept. @return accounts that still need a password */
+    fun importJson(json: String): Int {
+        var missing = 0
+        val arr = JSONArray(json)
+        for (i in 0 until arr.length()) {
+            val o = arr.getJSONObject(i)
+            val id = o.getString("id")
+            val password = get(id)?.password.orEmpty()
+            if (password.isEmpty()) missing++
+            save(
+                RemoteAccount(
+                    id, o.getString("baseUrl"), o.getString("username"), password,
+                    o.getJSONArray("roots").let { r -> (0 until r.length()).map(r::getString) },
+                )
+            )
+            RemoteClients.invalidate(id)
+        }
+        return missing
+    }
+
     fun save(account: RemoteAccount) {
         val others = all().filter { it.id != account.id }
         write(others + account)

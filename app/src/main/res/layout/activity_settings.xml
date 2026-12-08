@@ -1002,6 +1002,162 @@
                 android:id="@+id/settings_recycle_bin_divider"
                 layout="@layout/divider" />
 
+            <include
+                android:id="@+id/settings_remote_divider"
+                layout="@layout/divider" />
+
+            <TextView
+                android:id="@+id/settings_remote_label"
+                style="@style/SettingsSectionLabelStyle"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/remote_settings" />
+
+            <RelativeLayout
+                android:id="@+id/settings_remote_account_holder"
+                style="@style/SettingsHolderTextViewOneLinerStyle"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content">
+
+                <org.fossify.commons.views.MyTextView
+                    android:id="@+id/settings_remote_account"
+                    style="@style/SettingsTextLabelStyle"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/remote_accounts" />
+
+            </RelativeLayout>
+
+            <RelativeLayout
+                android:id="@+id/settings_remote_auto_upload_holder"
+                style="@style/SettingsHolderSwitchStyle"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content">
+
+                <org.fossify.commons.views.MyMaterialSwitch
+                    android:id="@+id/settings_remote_auto_upload"
+                    style="@style/SettingsSwitchStyle"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/remote_auto_upload" />
+
+            </RelativeLayout>
+
+            <RelativeLayout
+                android:id="@+id/settings_remote_upload_unmetered_holder"
+                style="@style/SettingsHolderSwitchStyle"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content">
+
+                <org.fossify.commons.views.MyMaterialSwitch
+                    android:id="@+id/settings_remote_upload_unmetered"
+                    style="@style/SettingsSwitchStyle"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/remote_upload_unmetered" />
+
+            </RelativeLayout>
+
+            <RelativeLayout
+                android:id="@+id/settings_remote_upload_folders_holder"
+                style="@style/SettingsHolderTextViewStyle"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content">
+
+                <org.fossify.commons.views.MyTextView
+                    android:id="@+id/settings_remote_upload_folders_label"
+                    style="@style/SettingsTextLabelStyle"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/remote_upload_folders" />
+
+                <org.fossify.commons.views.MyTextView
+                    android:id="@+id/settings_remote_upload_folders"
+                    style="@style/SettingsTextValueStyle"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_below="@+id/settings_remote_upload_folders_label"
+                    tools:text="DCIM,Pictures" />
+
+            </RelativeLayout>
+
+            <RelativeLayout
+                android:id="@+id/settings_remote_upload_target_holder"
+                style="@style/SettingsHolderTextViewStyle"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content">
+
+                <org.fossify.commons.views.MyTextView
+                    android:id="@+id/settings_remote_upload_target_label"
+                    style="@style/SettingsTextLabelStyle"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/remote_upload_target" />
+
+                <org.fossify.commons.views.MyTextView
+                    android:id="@+id/settings_remote_upload_target"
+                    style="@style/SettingsTextValueStyle"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_below="@+id/settings_remote_upload_target_label"
+                    tools:text="/Fotos/_Upload" />
+
+            </RelativeLayout>
+
+            <RelativeLayout
+                android:id="@+id/settings_remote_dedup_holder"
+                style="@style/SettingsHolderTextViewStyle"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content">
+
+                <org.fossify.commons.views.MyTextView
+                    android:id="@+id/settings_remote_dedup_label"
+                    style="@style/SettingsTextLabelStyle"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/remote_dedup" />
+
+                <org.fossify.commons.views.MyTextView
+                    android:id="@+id/settings_remote_dedup"
+                    style="@style/SettingsTextValueStyle"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_below="@+id/settings_remote_dedup_label"
+                    tools:text="Same name and size" />
+
+            </RelativeLayout>
+
+            <RelativeLayout
+                android:id="@+id/settings_remote_sync_now_holder"
+                style="@style/SettingsHolderTextViewOneLinerStyle"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content">
+
+                <org.fossify.commons.views.MyTextView
+                    android:id="@+id/settings_remote_sync_now"
+                    style="@style/SettingsTextLabelStyle"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/remote_sync_now" />
+
+            </RelativeLayout>
+
+            <RelativeLayout
+                android:id="@+id/settings_remote_diagnostics_holder"
+                style="@style/SettingsHolderTextViewOneLinerStyle"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content">
+
+                <org.fossify.commons.views.MyTextView
+                    android:id="@+id/settings_remote_diagnostics"
+                    style="@style/SettingsTextLabelStyle"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/remote_diagnostics" />
+
+            </RelativeLayout>
+
+
             <TextView
                 android:id="@+id/settings_migrating_label"
                 style="@style/SettingsSectionLabelStyle"

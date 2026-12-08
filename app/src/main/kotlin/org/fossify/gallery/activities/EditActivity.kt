@@ -1,5 +1,6 @@
 package org.fossify.gallery.activities
 
+import org.fossify.gallery.remote.RemoteEdit
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Color
@@ -377,13 +378,32 @@ class EditActivity : BaseCropActivity() {
         oldExif = readExif(uri!!)
     }
 
+    /** Set when the editor was opened on a copy of a remote file: saving always replaces that remote file. */
+    private val remotePath: String? by lazy { intent.getStringExtra(RemoteEdit.EXTRA_REMOTE_PATH) }
+
+    /** Chosen in the "overwrite or rename" question: null = replace the original, else the new file name. */
+    private var remoteSaveName: String? = null
+
     private fun startSaveFlow(overwrite: Boolean) {
-        overwriteRequested = overwrite
+        val remote = remotePath
+        if (remote == null) {
+            continueSaveFlow(overwrite)
+            return
+        }
+        // Remote files: always ask whether to replace the original or keep it and save under another name
+        RemoteEdit.askTarget(this, remote) { newName ->
+            remoteSaveName = newName
+            continueSaveFlow(true) // the editor writes to its local working copy either way
+        }
+    }
+
+    private fun continueSaveFlow(overwrite: Boolean) {
+        overwriteRequested = overwrite || remotePath != null
         setOldExif()
         when {
             binding.cropImageView.isVisible() -> cropImage()
             binding.editorDrawCanvas.isVisible() -> saveDrawnImage()
-            else -> saveFilteredImage(overwrite)
+            else -> saveFilteredImage(overwriteRequested)
         }
     }
 
@@ -946,6 +966,16 @@ class EditActivity : BaseCropActivity() {
 
         writeExif(oldExif, file.toUri())
         setResult(RESULT_OK, intent)
+
+        val remote = remotePath
+        if (remote != null) {
+            // we are on a background thread here; replace the original on the server, then close
+            val newName = remoteSaveName
+            val error = RemoteEdit.commit(this, remote, file, newName)
+            toast(error ?: if (newName == null) "Saved on the server" else "Saved as $newName")
+            if (error == null) runOnUiThread { finish() }
+            return
+        }
         scanFinalPath(file.absolutePath)
     }
 

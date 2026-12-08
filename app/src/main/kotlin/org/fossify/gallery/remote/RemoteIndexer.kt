@@ -221,13 +221,24 @@ class RemoteIndexer(private val context: Context, private val account: RemoteAcc
             var lat: Double? = null
             var lon: Double? = null
             when (typeOf(name)) {
-                TYPE_IMAGES -> client.get(davPath, 0L..EXIF_HEAD_BYTES).use { resp ->
+                TYPE_IMAGES -> {
                     try { // an unreadable EXIF block is "no EXIF", not a reason to retry forever
-                        val exif = ExifInterface(resp.body.byteStream())
-                        taken = exif.dateTimeOriginal ?: exif.dateTimeDigitized ?: exif.dateTime
-                        exif.latLong?.let { lat = it[0]; lon = it[1] }
+                        val exif = if (isHeic(name)) {
+                            HeicExif.read(client, davPath)
+                        } else {
+                            client.get(davPath, 0L..EXIF_HEAD_BYTES).use { ExifInterface(it.body.byteStream()) }
+                        }
+                        if (exif != null) {
+                            taken = exif.dateTimeOriginal ?: exif.dateTimeDigitized ?: exif.dateTime
+                            exif.latLong?.let { lat = it[0]; lon = it[1] }
+                        }
                     } catch (e: Exception) {
-                        if (e is DavException) throw e
+                        // connection problems are retried, an unreadable EXIF block just means "no EXIF"
+                        if (e is DavException || e is java.net.SocketException || e is java.net.UnknownHostException ||
+                            e is java.net.SocketTimeoutException || e is javax.net.ssl.SSLException
+                        ) {
+                            throw e
+                        }
                     }
                 }
                 TYPE_VIDEOS -> taken = readVideoDate(davPath)
@@ -356,6 +367,8 @@ class RemoteIndexer(private val context: Context, private val account: RemoteAcc
         private val IMAGES = setOf("jpg", "jpeg", "png", "webp", "heic", "heif", "avif", "bmp", "jxl")
         private val RAWS = setOf("dng", "cr2", "cr3", "nef", "arw", "orf", "rw2", "raf")
         private val VIDEOS = setOf("mp4", "m4v", "mov", "mkv", "webm", "3gp", "avi")
+
+        fun isHeic(name: String) = name.substringAfterLast('.', "").lowercase() in setOf("heic", "heif")
 
         /** @return one of the TYPE_* constants, or null for files that are not media */
         fun typeOf(name: String): Int? = when (name.substringAfterLast('.', "").lowercase(Locale.ROOT)) {

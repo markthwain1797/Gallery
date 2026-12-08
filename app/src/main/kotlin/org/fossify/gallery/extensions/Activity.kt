@@ -1,5 +1,6 @@
 package org.fossify.gallery.extensions
 
+import org.fossify.gallery.remote.RemoteEdit
 import org.fossify.gallery.remote.RemoteProperties
 import org.fossify.gallery.remote.RemotePath
 import android.app.Activity
@@ -99,6 +100,10 @@ fun Activity.launchGesturePlayer(path: String, extras: HashMap<String, Boolean> 
 }
 
 fun Activity.openEditor(path: String, forceChooser: Boolean = false) {
+    if (RemotePath.isRemote(path)) {
+        RemoteEdit.open(this, path)
+        return
+    }
     val newPath = path.removePrefix("file://")
     openEditorIntent(newPath, forceChooser, BuildConfig.APPLICATION_ID)
 }

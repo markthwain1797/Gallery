@@ -1,5 +1,11 @@
 package org.fossify.gallery.activities
 
+import org.fossify.gallery.remote.RemoteSyncJobService
+import org.fossify.gallery.remote.RemoteSync
+import org.fossify.gallery.remote.RemoteSettingsUi
+import org.fossify.gallery.remote.RemoteLog
+import org.fossify.gallery.remote.RemoteAccountStore
+import org.fossify.gallery.remote.RemoteAccountDialog
 import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.Intent
@@ -108,6 +114,7 @@ class SettingsActivity : SimpleActivity() {
         setupClearCache()
         setupExportFavorites()
         setupImportFavorites()
+        setupRemote()
         setupExportSettings()
         setupImportSettings()
 
@@ -124,6 +131,7 @@ class SettingsActivity : SimpleActivity() {
             binding.settingsFileOperationsLabel,
             binding.settingsBottomActionsLabel,
             binding.settingsRecycleBinLabel,
+            binding.settingsRemoteLabel,
             binding.settingsMigratingLabel
         ).forEach {
             it.setTextColor(getProperPrimaryColor())
@@ -898,6 +906,83 @@ class SettingsActivity : SimpleActivity() {
         }
     }
 
+    // ---------- remote (WebDAV) ----------
+
+    private fun setupRemote() {
+        binding.settingsRemoteAccountHolder.setOnClickListener {
+            RemoteAccountDialog(this) { }.show()
+        }
+
+        binding.settingsRemoteAutoUpload.isChecked = config.remoteAutoUpload
+        binding.settingsRemoteAutoUploadHolder.setOnClickListener {
+            binding.settingsRemoteAutoUpload.toggle()
+            config.remoteAutoUpload = binding.settingsRemoteAutoUpload.isChecked
+            RemoteSyncJobService.ensureScheduled(applicationContext)
+            if (config.remoteAutoUpload) RemoteSync.syncAllAsync(applicationContext, force = true)
+        }
+
+        binding.settingsRemoteUploadUnmetered.isChecked = config.remoteUploadUnmeteredOnly
+        binding.settingsRemoteUploadUnmeteredHolder.setOnClickListener {
+            binding.settingsRemoteUploadUnmetered.toggle()
+            config.remoteUploadUnmeteredOnly = binding.settingsRemoteUploadUnmetered.isChecked
+        }
+
+        binding.settingsRemoteUploadFolders.text = config.remoteUploadFolders
+        binding.settingsRemoteUploadFoldersHolder.setOnClickListener {
+            RemoteSettingsUi.promptText(
+                this, getString(R.string.remote_upload_folders), config.remoteUploadFolders,
+                "Comma separated, e.g. DCIM,Pictures"
+            ) {
+                config.remoteUploadFolders = it
+                binding.settingsRemoteUploadFolders.text = it
+            }
+        }
+
+        binding.settingsRemoteUploadTarget.text = remoteUploadTargetText()
+        binding.settingsRemoteUploadTargetHolder.setOnClickListener {
+            RemoteSettingsUi.promptText(
+                this, getString(R.string.remote_upload_target), config.remoteUploadTarget,
+                "Empty = first folder of the account + /_Upload"
+            ) {
+                config.remoteUploadTarget = it
+                binding.settingsRemoteUploadTarget.text = remoteUploadTargetText()
+            }
+        }
+
+        binding.settingsRemoteDedup.text = remoteDedupText()
+        binding.settingsRemoteDedupHolder.setOnClickListener {
+            val labels = arrayOf("Off", "Same name and size", "Same name")
+            val values = intArrayOf(REMOTE_DEDUP_OFF, REMOTE_DEDUP_NAME_SIZE, REMOTE_DEDUP_NAME)
+            androidx.appcompat.app.AlertDialog.Builder(this)
+                .setTitle(R.string.remote_dedup)
+                .setSingleChoiceItems(labels, values.indexOf(config.remoteDedupMode)) { dialog, which ->
+                    config.remoteDedupMode = values[which]
+                    binding.settingsRemoteDedup.text = remoteDedupText()
+                    dialog.dismiss()
+                }
+                .show()
+        }
+
+        binding.settingsRemoteSyncNowHolder.setOnClickListener {
+            toast("Syncing...")
+            RemoteSync.syncAllAsync(
+                applicationContext, force = true,
+                onError = { msg -> runOnUiThread { toast("Sync failed: $msg") } },
+            )
+        }
+
+        binding.settingsRemoteDiagnosticsHolder.setOnClickListener { RemoteLog.show(this) }
+    }
+
+    private fun remoteUploadTargetText(): String =
+        config.remoteUploadTarget.ifEmpty { "Default: first folder of the account + /_Upload" }
+
+    private fun remoteDedupText(): String = when (config.remoteDedupMode) {
+        REMOTE_DEDUP_OFF -> "Off"
+        REMOTE_DEDUP_NAME -> "Same name"
+        else -> "Same name and size"
+    }
+
     private fun setupExportSettings() {
         binding.settingsExportHolder.setOnClickListener {
             val configItems = LinkedHashMap<String, Any>().apply {
@@ -988,6 +1073,12 @@ class SettingsActivity : SimpleActivity() {
                 put(THUMBNAIL_SPACING, config.thumbnailSpacing)
                 put(FILE_ROUNDED_CORNERS, config.fileRoundedCorners)
                 put(SEARCH_ALL_FILES_BY_DEFAULT, config.searchAllFilesByDefault)
+                put(REMOTE_ACCOUNTS, RemoteAccountStore(this@SettingsActivity).exportJson()) // no passwords
+                put(REMOTE_AUTO_UPLOAD, config.remoteAutoUpload)
+                put(REMOTE_UPLOAD_UNMETERED_ONLY, config.remoteUploadUnmeteredOnly)
+                put(REMOTE_UPLOAD_FOLDERS, config.remoteUploadFolders)
+                put(REMOTE_UPLOAD_TARGET, config.remoteUploadTarget)
+                put(REMOTE_DEDUP_MODE, config.remoteDedupMode)
             }
 
             exportSettings(configItems)
@@ -1133,6 +1224,22 @@ class SettingsActivity : SimpleActivity() {
                 THUMBNAIL_SPACING -> config.thumbnailSpacing = value.toInt()
                 FILE_ROUNDED_CORNERS -> config.fileRoundedCorners = value.toBoolean()
                 SEARCH_ALL_FILES_BY_DEFAULT -> config.searchAllFilesByDefault = value.toBoolean()
+                REMOTE_ACCOUNTS -> {
+                    val missingPasswords = try {
+                        RemoteAccountStore(this).importJson(value)
+                    } catch (e: Exception) {
+                        RemoteLog.e("settings import", e)
+                        0
+                    }
+                    if (missingPasswords > 0) {
+                        runOnUiThread { toast("Remote account imported: please enter its password in the remote settings") }
+                    }
+                }
+                REMOTE_AUTO_UPLOAD -> config.remoteAutoUpload = value.toBoolean()
+                REMOTE_UPLOAD_UNMETERED_ONLY -> config.remoteUploadUnmeteredOnly = value.toBoolean()
+                REMOTE_UPLOAD_FOLDERS -> config.remoteUploadFolders = value
+                REMOTE_UPLOAD_TARGET -> config.remoteUploadTarget = value
+                REMOTE_DEDUP_MODE -> config.remoteDedupMode = value.toInt()
                 ALBUM_COVERS -> {
                     val existingCovers = config.parseAlbumCovers()
                     val existingCoverPaths = existingCovers.map { it.path }.toMutableList() as ArrayList<String>

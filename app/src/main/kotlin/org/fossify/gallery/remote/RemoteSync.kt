@@ -20,15 +20,23 @@ object RemoteSync {
         force: Boolean = false,
         onError: (String) -> Unit = {},
         onChanged: () -> Unit = {},
+        onFinished: () -> Unit = {},
     ) {
         val app = context.applicationContext
         // cheap, unthrottled: re-applies folder naming if the "group direct subfolders" setting changed
         Thread({ if (RemoteIndexer.renameAll(app) > 0) onChanged() }, "remote-rename").start()
-        if (!force && System.currentTimeMillis() - lastRun < MIN_INTERVAL_MS) return
-        if (!running.compareAndSet(false, true)) return
-        val accounts = RemoteAccountStore(app).all()
+        if (!force && System.currentTimeMillis() - lastRun < MIN_INTERVAL_MS) {
+            onFinished()
+            return
+        }
+        if (!running.compareAndSet(false, true)) {
+            onFinished()
+            return
+        }
+        val accounts = RemoteAccountStore(app).all().filter { it.password.isNotEmpty() }
         if (accounts.isEmpty()) {
             running.set(false)
+            onFinished()
             return
         }
         RemoteSyncService.start(app)
@@ -49,11 +57,26 @@ object RemoteSync {
                         }
                     }.onFailure { RemoteLog.e("enrich", it) }
                 }
+                // upload new local photos; the first account is the upload target
+                accounts.firstOrNull()?.let { account ->
+                    val client = RemoteClients.forAccount(app, account.id)
+                    if (client != null) {
+                        runCatching {
+                            val uploader = RemoteUploader(app, account, client)
+                            val n = uploader.run { RemoteSyncService.progress(app, it) }
+                            if (n > 0) {
+                                RemoteIndexer(app, account, client).syncSingle(uploader.targetFolder())
+                                changed = true
+                            }
+                        }.onFailure { RemoteLog.e("upload", it); onError("upload: ${it.message}") }
+                    }
+                }
                 lastRun = System.currentTimeMillis()
                 if (changed) onChanged()
             } finally {
                 running.set(false)
                 RemoteSyncService.stop(app)
+                onFinished()
             }
         }, "remote-sync").start()
     }

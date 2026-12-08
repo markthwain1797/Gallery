@@ -128,8 +128,11 @@ class WebDavClient(account: RemoteAccount, private val http: OkHttpClient = defa
         return stat(davPath)?.etag
     }
 
-    fun put(davPath: String, file: File, contentType: String) {
-        val req = request(url(davPath)).put(file.asRequestBody(contentType.toMediaType())).build()
+    /** @param mtimeMillis sent as X-OC-Mtime (understood by Nextcloud/ownCloud/FileBrowser Quantum, ignored elsewhere) */
+    fun put(davPath: String, file: File, contentType: String, mtimeMillis: Long? = null) {
+        val builder = request(url(davPath)).put(file.asRequestBody(contentType.toMediaType()))
+        if (mtimeMillis != null && mtimeMillis > 0) builder.header("X-OC-Mtime", (mtimeMillis / 1000).toString())
+        val req = builder.build()
         http.newCall(req).execute().use { if (it.code !in 200..204) throw DavException(it.code, it.message) }
     }
 

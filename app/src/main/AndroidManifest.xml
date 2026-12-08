@@ -603,6 +603,11 @@
         </activity-alias>
 
         <service
+            android:name=".remote.RemoteSyncJobService"
+            android:exported="true"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
+
+        <service
             android:name=".remote.RemoteSyncService"
             android:exported="false"
             android:foregroundServiceType="dataSync" />

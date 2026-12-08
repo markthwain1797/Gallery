@@ -50,6 +50,9 @@ interface RemoteMetaDao {
     @Query("SELECT full_path FROM remote_media WHERE exif_checked = 1 AND date_source = 0 ORDER BY RANDOM() LIMIT :n")
     fun sampleUndated(n: Int): List<String>
 
+    @Query("SELECT full_path FROM remote_media WHERE full_path LIKE :pattern")
+    fun pathsOfAccount(pattern: String): List<String>
+
     @Query("SELECT COUNT(*) FROM remote_media WHERE exif_checked = 0")
     fun countUnchecked(): Int
 

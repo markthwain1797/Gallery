@@ -304,5 +304,12 @@
         https://github.com/FossifyOrg/Commons/tree/master/commons/src/main/res
     -->
     <string name="remote_diagnostics">Remote diagnostics</string>
+    <string name="remote_settings">Remote (WebDAV)</string>
+    <string name="remote_auto_upload">Upload new photos and videos automatically</string>
+    <string name="remote_upload_unmetered">Upload only on unmetered networks (Wi-Fi)</string>
+    <string name="remote_upload_folders">Local folders to upload</string>
+    <string name="remote_upload_target">Server folder for uploads</string>
+    <string name="remote_dedup">Hide server copies of local files in All media</string>
+    <string name="remote_sync_now">Sync now</string>
     <string name="remote_accounts">Remote accounts (WebDAV)</string>
 </resources>

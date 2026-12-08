@@ -1,5 +1,6 @@
 package org.fossify.gallery.asynctasks
 
+import org.fossify.gallery.remote.RemoteDedup
 import android.content.Context
 import android.os.AsyncTask
 import org.fossify.commons.helpers.FAVORITES
@@ -48,8 +49,9 @@ class GetMediaAsynctask(
                 media.addAll(newMedia)
             }
 
-            mediaFetcher.sortMedia(media, context.config.getFolderSorting(SHOW_ALL))
-            media
+            val deduped = RemoteDedup.apply(context, media)
+            mediaFetcher.sortMedia(deduped, context.config.getFolderSorting(SHOW_ALL))
+            deduped
         } else {
             mediaFetcher.getFilesFrom(
                 mPath, isPickImage, isPickVideo, getProperDateTaken, getProperLastModified, getProperFileSize, favoritePaths,
