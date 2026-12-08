@@ -1226,7 +1226,7 @@ class SettingsActivity : SimpleActivity() {
                 SEARCH_ALL_FILES_BY_DEFAULT -> config.searchAllFilesByDefault = value.toBoolean()
                 REMOTE_ACCOUNTS -> {
                     val missingPasswords = try {
-                        RemoteAccountStore(this).importJson(value)
+                        RemoteAccountStore(this).importJson(value.toString())
                     } catch (e: Exception) {
                         RemoteLog.e("settings import", e)
                         0
@@ -1237,8 +1237,8 @@ class SettingsActivity : SimpleActivity() {
                 }
                 REMOTE_AUTO_UPLOAD -> config.remoteAutoUpload = value.toBoolean()
                 REMOTE_UPLOAD_UNMETERED_ONLY -> config.remoteUploadUnmeteredOnly = value.toBoolean()
-                REMOTE_UPLOAD_FOLDERS -> config.remoteUploadFolders = value
-                REMOTE_UPLOAD_TARGET -> config.remoteUploadTarget = value
+                REMOTE_UPLOAD_FOLDERS -> config.remoteUploadFolders = value.toString()
+                REMOTE_UPLOAD_TARGET -> config.remoteUploadTarget = value.toString()
                 REMOTE_DEDUP_MODE -> config.remoteDedupMode = value.toInt()
                 ALBUM_COVERS -> {
                     val existingCovers = config.parseAlbumCovers()
