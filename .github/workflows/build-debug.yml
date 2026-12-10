@@ -1,11 +1,12 @@
 # Put this at .github/workflows/build-debug.yml in your fork.
 # Builds a debug APK on GitHub's runners (Android SDK and network included).
 #
-# Signing: for new APKs to install OVER the old one, every build must use the same debug key. This workflow uses,
-# in this order:
-#   1. a tracked file named debug.keystore anywhere in the repo (alias androiddebugkey, password android), or
+# Signing: for new APKs to install OVER the old one, every build must be signed with the same key. The key comes from
+#   1. a tracked file named debug.keystore anywhere in the repo, or
 #   2. the repository secret DEBUG_KEYSTORE_BASE64 (see SIGNING.md)
-# The log prints the key's SHA-256 fingerprint: it must be identical in every run, otherwise updates will fail.
+# (alias androiddebugkey, store/key password "android"). The build is passed the key via DEBUG_KEYSTORE_PATH
+# (needs patch 0010) and then FAILS if the APK's certificate is not the one from the keystore, so a wrongly
+# signed APK can never be mistaken for an updatable one.
 name: Build debug APK
 
 on:
@@ -26,31 +27,53 @@ jobs:
                   java-version: 21
             - uses: gradle/actions/setup-gradle@v4
               with:
-                  cache-disabled: true # a stale dependency cache is a suspect for 'plugin was not found' errors
+                  cache-disabled: true
             - name: Use fixed debug keystore
               run: |
-                  mkdir -p ~/.android
+                  ks="$RUNNER_TEMP/debug.keystore"
                   tracked=$(git ls-files | grep -E '(^|/)debug\.keystore$' | head -1 || true)
                   if [ -n "$tracked" ]; then
                       echo "Using keystore from repo: $tracked"
-                      cp "$tracked" ~/.android/debug.keystore
+                      cp "$tracked" "$ks"
                   elif [ -n "$DEBUG_KEYSTORE_BASE64" ]; then
                       echo "Using keystore from secret DEBUG_KEYSTORE_BASE64"
-                      echo "$DEBUG_KEYSTORE_BASE64" | base64 -d > ~/.android/debug.keystore
+                      echo "$DEBUG_KEYSTORE_BASE64" | base64 -d > "$ks"
                   else
-                      echo "::warning::No fixed debug keystore found: each build gets a random key and cannot update the installed app"
+                      echo "::error::No fixed debug keystore found (secret DEBUG_KEYSTORE_BASE64 or a tracked debug.keystore)"
+                      exit 1
                   fi
-                  if [ -f ~/.android/debug.keystore ]; then
-                      keytool -list -keystore ~/.android/debug.keystore -storepass android | grep -iE "alias|SHA-?256" || true
-                  fi
+                  info=$(keytool -list -v -keystore "$ks" -storepass android)
+                  alias=$(echo "$info" | grep -i "^Alias name:" | head -1 | sed 's/^[^:]*: *//')
+                  expected=$(echo "$info" | grep -i "SHA256:" | head -1 | sed 's/^[^:]*: *//' | tr -d ':' | tr 'A-F' 'a-f')
+                  echo "Key alias: $alias"
+                  echo "Key certificate SHA-256: $expected"
+                  # also place it at the default location, in case something else looks there
+                  mkdir -p ~/.android && cp "$ks" ~/.android/debug.keystore
+                  {
+                      echo "DEBUG_KEYSTORE_PATH=$ks"
+                      echo "DEBUG_KEY_ALIAS=$alias"
+                      echo "EXPECTED_CERT_SHA256=$expected"
+                  } >> "$GITHUB_ENV"
             - name: Build
               # every build gets a higher versionCode (the project's fixed 50 would make all builds look identical)
               run: ./gradlew assembleFossDebug --stacktrace --refresh-dependencies -PVERSION_CODE=$((1000 + GITHUB_RUN_NUMBER))
-            - name: Show APK signing certificate
+            - name: Verify the APK is signed with the fixed key and name it after it
               run: |
                   apk=$(ls app/build/outputs/apk/foss/debug/*.apk | head -1)
                   tools=$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)
-                  "${tools}apksigner" verify --print-certs "$apk" | grep -i "SHA-256" || true
+                  actual=$("${tools}apksigner" verify --print-certs "$apk" | grep -i "SHA-256 digest" | head -1 | awk '{print $NF}' | tr 'A-F' 'a-f')
+                  echo "APK certificate SHA-256:        $actual"
+                  echo "Expected (fixed key) SHA-256:   $EXPECTED_CERT_SHA256"
+                  if [ "$actual" != "$EXPECTED_CERT_SHA256" ]; then
+                      echo "::error::The APK is NOT signed with the fixed key, it cannot update the installed app. Is patch 0010 applied?"
+                      echo "Debug keystores on this machine:"
+                      find / -name 'debug.keystore' -not -path '/proc/*' 2>/dev/null | while read -r f; do
+                          echo "  $f"; keytool -list -keystore "$f" -storepass android 2>/dev/null | grep -i "SHA-256" || true
+                      done
+                      exit 1
+                  fi
+                  # file name = version code + first 8 hex digits of the signing key: same key digits = can update over it
+                  mv "$apk" "app/build/outputs/apk/foss/debug/gallery-vc$((1000 + GITHUB_RUN_NUMBER))-key${actual:0:8}.apk"
             - uses: actions/upload-artifact@v4
               if: always()
               with:
