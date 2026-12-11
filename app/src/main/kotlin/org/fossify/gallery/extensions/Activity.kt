@@ -1,5 +1,6 @@
 package org.fossify.gallery.extensions
 
+import org.fossify.gallery.remote.RemoteTwins
 import org.fossify.gallery.remote.RemoteEdit
 import org.fossify.gallery.remote.RemoteProperties
 import org.fossify.gallery.remote.RemotePath
@@ -104,6 +105,32 @@ fun Activity.openEditor(path: String, forceChooser: Boolean = false) {
         RemoteEdit.open(this, path)
         return
     }
+    if (!RemoteTwins.enabled(this)) {
+        openEditorLocal(path, forceChooser) // no remote account: exactly the original behaviour
+        return
+    }
+    val localPath = path.removePrefix("file://")
+    RemoteTwins.findAsync(this, listOf(localPath)) { twins ->
+        val twin = twins[localPath]?.firstOrNull()
+        if (twin == null) {
+            openEditorLocal(path, forceChooser)
+            return@findAsync
+        }
+        RemoteTwins.askScope(this, "Edit: this photo also exists on the server") { scope ->
+            when (scope) {
+                null -> Unit
+                RemoteTwins.Scope.LOCAL -> openEditorLocal(path, forceChooser)
+                RemoteTwins.Scope.REMOTE -> RemoteEdit.open(this, twin)
+                RemoteTwins.Scope.BOTH -> {
+                    RemoteTwins.setPendingBoth(localPath, twin)
+                    openEditorLocal(path, forceChooser)
+                }
+            }
+        }
+    }
+}
+
+private fun Activity.openEditorLocal(path: String, forceChooser: Boolean) {
     val newPath = path.removePrefix("file://")
     openEditorIntent(newPath, forceChooser, BuildConfig.APPLICATION_ID)
 }

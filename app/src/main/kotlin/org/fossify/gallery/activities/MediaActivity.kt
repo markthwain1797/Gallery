@@ -1,5 +1,6 @@
 package org.fossify.gallery.activities
 
+import org.fossify.gallery.remote.RemoteTwins
 import org.fossify.gallery.remote.RemoteLog
 import org.fossify.gallery.remote.RemoteFileOps
 import org.fossify.gallery.remote.RemotePath
@@ -1038,6 +1039,34 @@ class MediaActivity : SimpleActivity(), MediaOperationsListener {
     }
 
     override fun tryDeleteFiles(fileDirItems: ArrayList<FileDirItem>, skipRecycleBin: Boolean) {
+        val localPaths = fileDirItems.map { it.path }.filter { !RemotePath.isRemote(it) }
+        if (localPaths.isEmpty() || !RemoteTwins.enabled(this)) {
+            tryDeleteFilesNow(fileDirItems, skipRecycleBin) // no remote account: exactly the original behaviour
+            return
+        }
+        RemoteTwins.findAsync(this, localPaths) { twins ->
+            if (twins.isEmpty()) {
+                tryDeleteFilesNow(fileDirItems, skipRecycleBin)
+                return@findAsync
+            }
+            val count = twins.size
+            val title = if (count == 1) "Delete: this file also exists on the server" else "Delete: $count of these files also exist on the server"
+            RemoteTwins.askScope(this, title) { scope ->
+                val twinPaths = twins.values.flatten().distinct()
+                when (scope) {
+                    null -> getMedia() // cancelled: the grid already dropped the items, bring them back
+                    RemoteTwins.Scope.LOCAL -> tryDeleteFilesNow(fileDirItems, skipRecycleBin)
+                    RemoteTwins.Scope.REMOTE -> deleteRemoteItems(twinPaths) // refreshes the grid afterwards
+                    RemoteTwins.Scope.BOTH -> {
+                        deleteRemoteItems(twinPaths)
+                        tryDeleteFilesNow(fileDirItems, skipRecycleBin)
+                    }
+                }
+            }
+        }
+    }
+
+    private fun tryDeleteFilesNow(fileDirItems: ArrayList<FileDirItem>, skipRecycleBin: Boolean) {
         val filtered = fileDirItems
             .filter { !getIsPathDirectory(it.path) && it.path.isMediaFile() } as ArrayList
         val remoteItems = filtered.filter { RemotePath.isRemote(it.path) }

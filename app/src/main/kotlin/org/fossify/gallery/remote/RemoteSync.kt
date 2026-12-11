@@ -23,6 +23,10 @@ object RemoteSync {
         onFinished: () -> Unit = {},
     ) {
         val app = context.applicationContext
+        if (!RemoteAccountStore(app).hasAny()) {
+            onFinished()
+            return // no remote account: do nothing at all (no threads, no database access)
+        }
         // cheap, unthrottled: re-applies folder naming if the "group direct subfolders" setting changed
         Thread({ if (RemoteIndexer.renameAll(app) > 0) onChanged() }, "remote-rename").start()
         if (!force && System.currentTimeMillis() - lastRun < MIN_INTERVAL_MS) {

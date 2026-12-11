@@ -44,6 +44,9 @@ class RemoteAccountStore(context: Context) {
 
     fun get(id: String) = all().firstOrNull { it.id == id }
 
+    /** True if at least one account is stored. No decryption, no database. */
+    fun hasAny(): Boolean = JSONArray(prefs.getString(KEY, "[]")).length() > 0
+
     /** For the settings export: everything except passwords (they are bound to this device's keystore). */
     fun exportJson(): String {
         val arr = JSONArray()

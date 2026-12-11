@@ -1,5 +1,6 @@
 package org.fossify.gallery.activities
 
+import org.fossify.gallery.remote.RemoteTwins
 import org.fossify.gallery.remote.RemoteEdit
 import android.content.Intent
 import android.graphics.Bitmap
@@ -193,6 +194,7 @@ class EditActivity : BaseCropActivity() {
 
         uri = intent.data!!
         originalUri = uri
+        alsoRemoteTwin = RemoteTwins.claimPendingBoth(intent.getStringExtra(REAL_FILE_PATH))
         if (uri!!.scheme != "file" && uri!!.scheme != "content") {
             toast(R.string.unknown_file_location)
             finish()
@@ -379,6 +381,9 @@ class EditActivity : BaseCropActivity() {
     }
 
     /** Set when the editor was opened on a copy of a remote file: saving always replaces that remote file. */
+    /** Set when the edit was started with "Both": the saved result is also sent to this server copy. */
+    private var alsoRemoteTwin: String? = null
+
     private val remotePath: String? by lazy { intent.getStringExtra(RemoteEdit.EXTRA_REMOTE_PATH) }
 
     /** Chosen in the "overwrite or rename" question: null = replace the original, else the new file name. */
@@ -1037,7 +1042,14 @@ class EditActivity : BaseCropActivity() {
             fixDateTaken(paths, false)
             setResult(RESULT_OK, intent)
             toast(org.fossify.commons.R.string.file_saved)
-            finish()
+            val twin = alsoRemoteTwin
+            if (twin == null) {
+                finish()
+            } else {
+                alsoRemoteTwin = null
+                // "Both": now the server copy, asked like any remote edit (overwrite or copy); finish afterwards
+                RemoteEdit.pushLocalFileToTwin(this, File(path), twin) { finish() }
+            }
         }
     }
 }

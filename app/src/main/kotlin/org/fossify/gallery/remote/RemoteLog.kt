@@ -53,14 +53,23 @@ object RemoteLog {
                     "\nDate found via: EXIF ${by[SOURCE_EXIF] ?: 0}, file name ${by[SOURCE_NAME] ?: 0}, " +
                     "server creation date ${by[SOURCE_CREATION] ?: 0}, nothing (server modification date shown) " +
                     "${by[SOURCE_MODIFIED] ?: 0}" +
-                    dao.sampleUndated(12).takeIf { it.isNotEmpty() }
-                        ?.joinToString("\n  ", prefix = "\nExamples without a date:\n  ") { RemotePath.davPath(it) }
-                        .orEmpty()
+                    explainedExamples(activity, dao.sampleUndated(12))
             } catch (e: Exception) {
                 "Status unavailable: ${e.message}"
             }
             activity.runOnUiThread { showDialog(activity, status) }
         }.start()
+    }
+
+    /** Examples of files without a date, each with the reason found by looking at the file's start on the server. */
+    private fun explainedExamples(activity: Activity, paths: List<String>): String {
+        if (paths.isEmpty()) return ""
+        val client = RemoteClients.forPath(activity, paths.first())
+        return paths.joinToString("\n", prefix = "\nExamples without a date:\n") { path ->
+            val dav = RemotePath.davPath(path)
+            val why = if (client == null) "" else " -> " + JpegExif.explain(client, dav)
+            "  $dav$why"
+        }
     }
 
     private fun showDialog(activity: Activity, status: String) {

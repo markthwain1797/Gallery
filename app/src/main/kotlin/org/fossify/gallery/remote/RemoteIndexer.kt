@@ -223,11 +223,7 @@ class RemoteIndexer(private val context: Context, private val account: RemoteAcc
             when (typeOf(name)) {
                 TYPE_IMAGES -> {
                     try { // an unreadable EXIF block is "no EXIF", not a reason to retry forever
-                        val exif = if (isHeic(name)) {
-                            HeicExif.read(client, davPath)
-                        } else {
-                            client.get(davPath, 0L..EXIF_HEAD_BYTES).use { ExifInterface(it.body.byteStream()) }
-                        }
+                        val exif = if (isHeic(name)) HeicExif.read(client, davPath) else JpegExif.read(client, davPath)
                         if (exif != null) {
                             taken = exif.dateTimeOriginal ?: exif.dateTimeDigitized ?: exif.dateTime
                             exif.latLong?.let { lat = it[0]; lon = it[1] }
@@ -291,6 +287,7 @@ class RemoteIndexer(private val context: Context, private val account: RemoteAcc
         private const val METERED_BUDGET = 200
 
         private val NAME_DATE = Regex("""(?<!\d)((?:19|20)\d{2})[-_.]?(0[1-9]|1[0-2])[-_.]?(0[1-9]|[12]\d|3[01])(?!\d)""")
+        private val EPOCH_MS = Regex("""(?<!\d)1\d{12}(?!\d)""")
         private val NAME_TIME = Regex("""^[T_\- ]?([01]\d|2[0-3])([0-5]\d)([0-5]\d)(?!\d)""")
 
         private fun plausible(millis: Long): Boolean =
@@ -298,7 +295,9 @@ class RemoteIndexer(private val context: Context, private val account: RemoteAcc
 
         /** IMG_20190412_153000.jpg, 2019-04-12 15.30.00.jpg, IMG-20190412-WA0001.jpg, PXL_20230508_... */
         fun dateFromName(name: String): Long? {
-            val m = NAME_DATE.find(name) ?: return null
+            // 13 digits = Unix time in milliseconds (aviary-image-1562009446869.png, 1433179261501.jpg)
+            val m = NAME_DATE.find(name)
+                ?: return EPOCH_MS.find(name)?.value?.toLongOrNull()?.takeIf { plausible(it) }
             val (y, mo, d) = m.destructured
             val time = NAME_TIME.find(name.substring(m.range.last + 1))
             val cal = Calendar.getInstance().apply {
@@ -362,7 +361,6 @@ class RemoteIndexer(private val context: Context, private val account: RemoteAcc
                 }
         }
 
-        private const val EXIF_HEAD_BYTES = 64L * 1024 - 1
 
         private val IMAGES = setOf("jpg", "jpeg", "png", "webp", "heic", "heif", "avif", "bmp", "jxl")
         private val RAWS = setOf("dng", "cr2", "cr3", "nef", "arw", "orf", "rw2", "raf")

@@ -2,9 +2,13 @@ package org.fossify.gallery.remote
 
 import android.app.Activity
 import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.Matrix
 import android.net.Uri
 import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
+import androidx.exifinterface.media.ExifInterface
 import org.fossify.commons.helpers.REAL_FILE_PATH
 import org.fossify.gallery.activities.EditActivity
 import java.io.File
@@ -51,16 +55,98 @@ object RemoteEdit {
     }
 
     /**
+     * "Both": a local file was edited and saved; send the result to its server twin as well. Asks overwrite or copy.
+     * [onDone] runs on the UI thread in every case (also if the question is cancelled).
+     */
+    fun pushLocalFileToTwin(activity: Activity, saved: File, twin: String, onDone: () -> Unit) {
+        askTarget(activity, twin, onCancel = onDone) { newName ->
+            Toast.makeText(activity, "Updating the server copy...", Toast.LENGTH_SHORT).show()
+            Thread {
+                val error = commit(activity, twin, saved, newName, deleteWhenDone = false) // never delete the local file
+                activity.runOnUiThread {
+                    Toast.makeText(activity, error ?: "Server copy updated", Toast.LENGTH_LONG).show()
+                    onDone()
+                }
+            }.start()
+        }
+    }
+
+    /**
+     * The viewer's rotate buttons only turn the displayed image; this stores that rotation on the server. Asks
+     * whether to replace the original or save a copy, like the editor. JPEGs are rotated losslessly through the EXIF
+     * orientation tag, PNG and WebP are re-encoded.
+     * @param onDone UI thread, true if the file was stored
+     */
+    fun saveRotated(activity: Activity, path: String, degrees: Int, onDone: (Boolean) -> Unit) {
+        val ext = path.substringAfterLast('.', "").lowercase()
+        if (ext !in EDITABLE) {
+            Toast.makeText(activity, "Saving a rotation of .$ext files on the server is not supported", Toast.LENGTH_LONG).show()
+            return
+        }
+        val turn = ((degrees % 360) + 360) % 360
+        if (turn == 0) return
+        askTarget(activity, path) { newName ->
+            Toast.makeText(activity, "Saving...", Toast.LENGTH_SHORT).show()
+            Thread {
+                var error: String? = null
+                try {
+                    val original = RemoteFileOps(activity).materialize(path) ?: error("Download failed")
+                    val dir = File(activity.cacheDir, "remote_edit").apply { mkdirs() }
+                    val work = File(dir, RemotePath.name(path))
+                    original.copyTo(work, overwrite = true)
+                    rotateFile(work, turn)
+                    error = commit(activity, path, work, newName)
+                } catch (e: Exception) {
+                    RemoteLog.e("rotate $path", e)
+                    error = "Rotating failed: ${e.message}"
+                }
+                activity.runOnUiThread {
+                    Toast.makeText(activity, error ?: if (newName == null) "Saved on the server" else "Saved as $newName", Toast.LENGTH_LONG).show()
+                    onDone(error == null)
+                }
+            }.start()
+        }
+    }
+
+    private fun rotateFile(file: File, degrees: Int) {
+        when (file.extension.lowercase()) {
+            "jpg", "jpeg" -> {
+                val exif = ExifInterface(file.path)
+                exif.rotate(degrees) // adds to the existing orientation: lossless, pixels untouched
+                exif.saveAttributes()
+            }
+            else -> {
+                val src = BitmapFactory.decodeFile(file.path) ?: error("Cannot decode the image")
+                val turned = Bitmap.createBitmap(
+                    src, 0, 0, src.width, src.height, Matrix().apply { postRotate(degrees.toFloat()) }, true
+                )
+                val format = if (file.extension.equals("png", true)) Bitmap.CompressFormat.PNG else webp()
+                file.outputStream().use { turned.compress(format, if (format == Bitmap.CompressFormat.PNG) 100 else 95, it) }
+            }
+        }
+    }
+
+    @Suppress("DEPRECATION")
+    private fun webp() =
+        if (android.os.Build.VERSION.SDK_INT >= 30) Bitmap.CompressFormat.WEBP_LOSSLESS else Bitmap.CompressFormat.WEBP
+
+    /**
      * Always asked before a remote file is saved: replace the original, or keep it and save a copy with another
      * name in the same server folder. [onChoice] runs on the UI thread: null = overwrite, else the new file name.
      */
-    fun askTarget(activity: Activity, remotePath: String, onChoice: (newName: String?) -> Unit) {
+    fun askTarget(
+        activity: Activity,
+        remotePath: String,
+        onCancel: () -> Unit = {},
+        onChoice: (newName: String?) -> Unit,
+    ) {
         AlertDialog.Builder(activity)
             .setTitle("Save edited image")
             .setMessage("${RemotePath.name(remotePath)}\n\nReplace the original on the server, or keep it and save a copy next to it?")
             .setPositiveButton("Overwrite original") { _, _ -> onChoice(null) }
             .setNeutralButton("Save as copy...") { _, _ -> askName(activity, remotePath, onChoice) }
-            .setNegativeButton(android.R.string.cancel, null)
+            .setNegativeButton(android.R.string.cancel) { _, _ -> onCancel() }
+            .setOnCancelListener { onCancel() }
             .show()
     }
 
@@ -99,7 +185,13 @@ object RemoteEdit {
      * is stored as a new file next to the original and never overwrites anything.
      * Blocking. @return null on success, else an error text
      */
-    fun commit(activity: Activity, remotePath: String, edited: File, newName: String?): String? = try {
+    fun commit(
+        activity: Activity,
+        remotePath: String,
+        edited: File,
+        newName: String?,
+        deleteWhenDone: Boolean = true,
+    ): String? = try {
         val mime = when (edited.extension.lowercase()) {
             "png" -> "image/png"
             "webp" -> "image/webp"
@@ -107,7 +199,7 @@ object RemoteEdit {
         }
         val ops = RemoteFileOps(activity)
         if (newName == null) ops.commitEdit(remotePath, edited, mime) else ops.saveAs(remotePath, edited, mime, newName)
-        edited.delete()
+        if (deleteWhenDone) edited.delete()
         null
     } catch (e: DavConflictException) {
         if (newName == null) {

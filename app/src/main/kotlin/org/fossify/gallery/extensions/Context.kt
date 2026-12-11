@@ -268,11 +268,13 @@ fun Context.getSortedDirectories(source: ArrayList<Directory>): ArrayList<Direct
     }
 
     // local folders first, remote ones after them, whatever the sort order (a stable partition keeps the sorting)
-    val localDirs = dirs.filter { !RemotePath.isRemote(it.path) }
     val remoteDirs = dirs.filter { RemotePath.isRemote(it.path) }
-    dirs.clear()
-    dirs.addAll(localDirs)
-    dirs.addAll(remoteDirs)
+    if (remoteDirs.isNotEmpty()) {
+        val localDirs = dirs.filter { !RemotePath.isRemote(it.path) }
+        dirs.clear()
+        dirs.addAll(localDirs)
+        dirs.addAll(remoteDirs)
+    }
 
     return movePinnedDirectoriesToFront(dirs)
 }

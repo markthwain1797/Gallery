@@ -1,5 +1,7 @@
 package org.fossify.gallery.activities
 
+import org.fossify.gallery.remote.RemoteTwins
+import org.fossify.gallery.remote.RemoteEdit
 import org.fossify.gallery.remote.RemoteProperties
 import org.fossify.gallery.remote.RemoteLog
 import org.fossify.gallery.remote.RemoteFileOps
@@ -825,7 +827,9 @@ class ViewPagerActivity : BaseViewerActivity(), ViewPager.OnPageChangeListener, 
 
     private fun rotateImage(degrees: Int) {
         val currentPath = getCurrentPath()
-        if (needsStupidWritePermissions(currentPath)) {
+        if (RemotePath.isRemote(currentPath)) {
+            rotateBy(degrees) // only turns the view; "Save as" stores it on the server
+        } else if (needsStupidWritePermissions(currentPath)) {
             handleSAFDialog(currentPath) {
                 if (it) {
                     rotateBy(degrees)
@@ -861,6 +865,45 @@ class ViewPagerActivity : BaseViewerActivity(), ViewPager.OnPageChangeListener, 
 
     private fun saveImageAs() {
         val currPath = getCurrentPath()
+        if (RemotePath.isRemote(currPath)) {
+            val degrees = getCurrentPhotoFragment()?.mCurrentRotationDegrees ?: return
+            RemoteEdit.saveRotated(this, currPath, degrees) { saved ->
+                if (saved) {
+                    getCurrentPhotoFragment()?.mCurrentRotationDegrees = 0
+                    refreshMenuItems()
+                }
+            }
+            return
+        }
+        if (!RemoteTwins.enabled(this)) {
+            saveImageAsLocal(currPath, null) // no remote account: exactly the original behaviour
+            return
+        }
+        val degrees = getCurrentPhotoFragment()?.mCurrentRotationDegrees ?: 0
+        RemoteTwins.findAsync(this, listOf(currPath)) { twins ->
+            val twin = twins[currPath]?.firstOrNull()
+            if (twin == null) {
+                saveImageAsLocal(currPath, null)
+                return@findAsync
+            }
+            RemoteTwins.askScope(this, "Save rotation: this photo also exists on the server") { scope ->
+                when (scope) {
+                    null -> Unit
+                    RemoteTwins.Scope.LOCAL -> saveImageAsLocal(currPath, null)
+                    RemoteTwins.Scope.REMOTE -> RemoteEdit.saveRotated(this, twin, degrees) { saved ->
+                        if (saved) {
+                            getCurrentPhotoFragment()?.mCurrentRotationDegrees = 0
+                            refreshMenuItems()
+                        }
+                    }
+                    RemoteTwins.Scope.BOTH -> saveImageAsLocal(currPath, twin)
+                }
+            }
+        }
+    }
+
+    /** The original "Save as" for a local file; [alsoTwin] additionally rotates the server copy afterwards. */
+    private fun saveImageAsLocal(currPath: String, alsoTwin: String?) {
         SaveAsDialog(this, currPath, false) {
             val newPath = it
             handleSAFDialog(it) {
@@ -871,10 +914,12 @@ class ViewPagerActivity : BaseViewerActivity(), ViewPager.OnPageChangeListener, 
                 toast(org.fossify.commons.R.string.saving)
                 ensureBackgroundThread {
                     val photoFragment = getCurrentPhotoFragment() ?: return@ensureBackgroundThread
-                    saveRotatedImageToFile(currPath, newPath, photoFragment.mCurrentRotationDegrees, true) {
+                    val degrees = photoFragment.mCurrentRotationDegrees
+                    saveRotatedImageToFile(currPath, newPath, degrees, true) {
                         toast(org.fossify.commons.R.string.file_saved)
                         getCurrentPhotoFragment()?.mCurrentRotationDegrees = 0
                         refreshMenuItems()
+                        alsoTwin?.let { twin -> runOnUiThread { RemoteEdit.saveRotated(this, twin, degrees) { } } }
                     }
                 }
             }
@@ -1217,12 +1262,57 @@ class ViewPagerActivity : BaseViewerActivity(), ViewPager.OnPageChangeListener, 
     }
 
     private fun deleteConfirmed(skipRecycleBin: Boolean) {
-        val currentMedium = getCurrentMedium()
-        val path = currentMedium?.path ?: return
+        val path = getCurrentMedium()?.path ?: return
         if (RemotePath.isRemote(path)) {
             deleteRemote(path)
             return
         }
+        if (!RemoteTwins.enabled(this)) {
+            deleteConfirmedLocal(skipRecycleBin) // no remote account: exactly the original behaviour
+            return
+        }
+        RemoteTwins.findAsync(this, listOf(path)) { twins ->
+            val twinPaths = twins[path].orEmpty()
+            if (twinPaths.isEmpty()) {
+                deleteConfirmedLocal(skipRecycleBin)
+                return@findAsync
+            }
+            RemoteTwins.askScope(this, "Delete: this file also exists on the server") { scope ->
+                when (scope) {
+                    null -> Unit
+                    RemoteTwins.Scope.LOCAL -> deleteConfirmedLocal(skipRecycleBin)
+                    RemoteTwins.Scope.REMOTE -> deleteRemoteTwins(twinPaths)
+                    RemoteTwins.Scope.BOTH -> {
+                        deleteRemoteTwins(twinPaths)
+                        deleteConfirmedLocal(skipRecycleBin)
+                    }
+                }
+            }
+        }
+    }
+
+    /** Deletes server copies only; the photo shown in the viewer is a different (local) file and stays. */
+    private fun deleteRemoteTwins(paths: List<String>) {
+        ensureBackgroundThread {
+            val ops = RemoteFileOps(this)
+            var failed = 0
+            paths.forEach {
+                try {
+                    ops.delete(it)
+                } catch (e: Exception) {
+                    failed++
+                    RemoteLog.e("delete $it", e)
+                }
+            }
+            runOnUiThread {
+                toast(if (failed == 0) "Server copy deleted" else "Could not delete $failed server file(s), see Remote diagnostics")
+            }
+        }
+    }
+
+    private fun deleteConfirmedLocal(skipRecycleBin: Boolean) {
+        val currentMedium = getCurrentMedium()
+        val path = currentMedium?.path ?: return
         if (getIsPathDirectory(path) || !path.isMediaFile()) {
             return
         }

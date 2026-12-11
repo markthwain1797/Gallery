@@ -1,5 +1,6 @@
 package org.fossify.gallery.helpers
 
+import org.fossify.gallery.remote.RemoteAccountStore
 import org.fossify.gallery.databases.GalleryDatabase
 import org.fossify.gallery.remote.RemotePath
 import android.content.ContentResolver
@@ -95,8 +96,10 @@ class MediaFetcher(val context: Context) {
     }
 
     /** Paths of all indexed remote albums, for views that span every folder ("all media"). */
-    fun getRemoteFolders(): List<String> =
-        GalleryDatabase.getInstance(context).DirectoryDao().getAll().map { it.path }.filter { RemotePath.isRemote(it) }
+    fun getRemoteFolders(): List<String> {
+        if (!RemoteAccountStore(context).hasAny()) return emptyList() // local-only use: nothing to look up
+        return GalleryDatabase.getInstance(context).DirectoryDao().getAll().map { it.path }.filter { RemotePath.isRemote(it) }
+    }
 
     fun getFoldersToScan(): ArrayList<String> {
         return try {

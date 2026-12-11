@@ -93,6 +93,25 @@ class WebDavClient(account: RemoteAccount, private val http: OkHttpClient = defa
         return resp
     }
 
+    /**
+     * Reads at most [length] bytes starting at [start]. Safe against servers that ignore Range: from offset 0 the
+     * first bytes are still right (and the rest is not read), from any other offset it fails instead of returning
+     * the wrong data.
+     */
+    fun readRange(davPath: String, start: Long, length: Int): ByteArray =
+        get(davPath, start until start + length).use { resp ->
+            if (start > 0 && resp.code != 206) throw IOException("Server does not support range requests")
+            val input = resp.body.byteStream()
+            val buf = ByteArray(length)
+            var n = 0
+            while (n < length) {
+                val r = input.read(buf, n, length - n)
+                if (r < 0) break
+                n += r
+            }
+            if (n == length) buf else buf.copyOf(n)
+        }
+
     /** Downloads to [dest] (via a temp file) and returns the etag the server reported for it. */
     fun download(davPath: String, dest: File): String? {
         val tmp = File(dest.parentFile, "${dest.name}.${UUID.randomUUID()}.part")

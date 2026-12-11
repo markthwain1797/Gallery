@@ -1,5 +1,6 @@
 package org.fossify.gallery.activities
 
+import org.fossify.gallery.remote.RemoteTwins
 import org.fossify.gallery.remote.RemoteSyncJobService
 import org.fossify.gallery.remote.RemotePath
 import org.fossify.gallery.remote.RemoteSync
@@ -664,8 +665,15 @@ class MainActivity : SimpleActivity(), DirectoryOperationsListener {
             if (config.directorySorting and SORT_BY_DATE_MODIFIED != 0 || config.directorySorting and SORT_BY_DATE_TAKEN != 0) {
                 getDirectories()
             } else {
-                // the adapter was just set to null, so its list is empty: reload from the DB instead
-                getDirectories()
+                if (RemoteTwins.enabled(this)) {
+                    // the adapter was just set to null, so its list is empty and would lose the remote folders:
+                    // reload from the DB instead
+                    getDirectories()
+                } else {
+                    ensureBackgroundThread {
+                        gotDirectories(getCurrentlyDisplayedDirs()) // upstream behaviour
+                    }
+                }
             }
 
             getRecyclerAdapter()?.directorySorting = config.directorySorting

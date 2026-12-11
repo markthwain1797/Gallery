@@ -914,9 +914,11 @@ class SettingsActivity : SimpleActivity() {
         }
 
         binding.settingsRemoteAutoUpload.isChecked = config.remoteAutoUpload
+        updateRemoteUploadOptionsVisibility()
         binding.settingsRemoteAutoUploadHolder.setOnClickListener {
             binding.settingsRemoteAutoUpload.toggle()
             config.remoteAutoUpload = binding.settingsRemoteAutoUpload.isChecked
+            updateRemoteUploadOptionsVisibility()
             RemoteSyncJobService.ensureScheduled(applicationContext)
             if (config.remoteAutoUpload) RemoteSync.syncAllAsync(applicationContext, force = true)
         }
@@ -972,6 +974,14 @@ class SettingsActivity : SimpleActivity() {
         }
 
         binding.settingsRemoteDiagnosticsHolder.setOnClickListener { RemoteLog.show(this) }
+    }
+
+    /** The upload options only matter (and are only shown) while auto-upload is on. */
+    private fun updateRemoteUploadOptionsVisibility() {
+        val on = config.remoteAutoUpload
+        binding.settingsRemoteUploadUnmeteredHolder.beVisibleIf(on)
+        binding.settingsRemoteUploadFoldersHolder.beVisibleIf(on)
+        binding.settingsRemoteUploadTargetHolder.beVisibleIf(on)
     }
 
     private fun remoteUploadTargetText(): String =

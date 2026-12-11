@@ -14,10 +14,10 @@ object HeicExif {
     private const val HEAD = 128 * 1024
 
     fun read(client: WebDavClient, davPath: String): ExifInterface? {
-        val head = client.get(davPath, 0L until HEAD.toLong()).use { it.body.bytes() }
+        val head = client.readRange(davPath, 0, HEAD)
         val (offset, length) = locateExif(head) ?: return null
         if (length <= 8 || length > 1_000_000) return null
-        val item = client.get(davPath, offset until offset + length).use { it.body.bytes() }
+        val item = client.readRange(davPath, offset, length.toInt())
         if (item.size < 8) return null
         // item = u32 offset of the TIFF header, then data; the TIFF header ("II*\0"/"MM\0*") follows that offset
         val tiffStart = 4 + ByteBuffer.wrap(item, 0, 4).int
