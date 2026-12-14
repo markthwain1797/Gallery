@@ -1,0 +1,82 @@
+# Builds signed, non-debug APKs (one per ABI) and publishes them as a GitHub release.
+# Started by sync-upstream.yml after a successful merge, or by hand. Without new commits since the last release it does nothing,
+# unless "force" is ticked.
+#
+# Secrets: RELEASE_KEYSTORE_BASE64, RELEASE_STORE_PASSWORD, RELEASE_KEY_ALIAS, RELEASE_KEY_PASSWORD
+# Tag: v<upstream version>-remote.<n>, for example v1.14.3-remote.2
+# Version code: upstream VERSION_CODE * 100 + n, so it keeps rising when upstream bumps its own number.
+name: Release
+
+on:
+    workflow_dispatch:
+        inputs:
+            force:
+                description: "Release even if HEAD was already released"
+                type: boolean
+                default: false
+
+permissions:
+    contents: write
+
+jobs:
+    release:
+        runs-on: ubuntu-latest
+        steps:
+            - uses: actions/checkout@v5
+              with:
+                  ref: webdav-remote
+                  fetch-depth: 0
+
+            - name: Decide version
+              id: ver
+              run: |
+                  if git tag --points-at HEAD | grep -q -- '-remote\.' && [ "${{ inputs.force }}" != "true" ]; then
+                      echo "HEAD is already released."
+                      echo "skip=true" >> "$GITHUB_OUTPUT"
+                      exit 0
+                  fi
+                  name=$(grep '^VERSION_NAME=' gradle.properties | cut -d= -f2)
+                  code=$(grep '^VERSION_CODE=' gradle.properties | cut -d= -f2)
+                  rev=$(( $(git tag -l "v${name}-remote.*" | wc -l) + 1 ))
+                  {
+                      echo "skip=false"
+                      echo "tag=v${name}-remote.${rev}"
+                      echo "code=$(( code * 100 + rev ))"
+                  } >> "$GITHUB_OUTPUT"
+
+            - uses: actions/setup-java@v5
+              if: steps.ver.outputs.skip == 'false'
+              with:
+                  distribution: temurin
+                  java-version: 21
+            - uses: gradle/actions/setup-gradle@v4
+              if: steps.ver.outputs.skip == 'false'
+
+            - name: Build release APKs
+              if: steps.ver.outputs.skip == 'false'
+              run: |
+                  echo "${{ secrets.RELEASE_KEYSTORE_BASE64 }}" | base64 -d > "$RUNNER_TEMP/release.jks"
+                  export SIGNING_STORE_FILE="$RUNNER_TEMP/release.jks"
+                  export SIGNING_STORE_PASSWORD="${{ secrets.RELEASE_STORE_PASSWORD }}"
+                  export SIGNING_KEY_ALIAS="${{ secrets.RELEASE_KEY_ALIAS }}"
+                  export SIGNING_KEY_PASSWORD="${{ secrets.RELEASE_KEY_PASSWORD }}"
+                  ./gradlew assembleFossRelease -PABI_SPLITS=true -PVERSION_CODE=${{ steps.ver.outputs.code }} --stacktrace
+
+            - name: Verify signatures
+              if: steps.ver.outputs.skip == 'false'
+              run: |
+                  tools=$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)
+                  for apk in app/build/outputs/apk/foss/release/*.apk; do
+                      "${tools}apksigner" verify --print-certs "$apk" | grep "SHA-256 digest"
+                  done
+
+            - name: Publish
+              if: steps.ver.outputs.skip == 'false'
+              run: |
+                  tag="${{ steps.ver.outputs.tag }}"
+                  last=$(git tag -l 'v*-remote.*' --sort=-creatordate | head -1)
+                  git tag "$tag" && git push origin "$tag"
+                  gh release create "$tag" app/build/outputs/apk/foss/release/*.apk \
+                      --title "$tag" --generate-notes ${last:+--notes-start-tag "$last"}
+              env:
+                  GH_TOKEN: ${{ github.token }}

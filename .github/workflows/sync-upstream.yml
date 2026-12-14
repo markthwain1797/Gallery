@@ -1,0 +1,80 @@
+# Merges FossifyOrg/Gallery into webdav-remote, checks that it still builds and then starts a release.
+#
+# One-time setup:
+#   - make webdav-remote the repository's default branch (scheduled and manually started workflows only run from it)
+#   - add the secret SYNC_TOKEN: a personal access token with "Contents" and "Workflows" write access to this repository.
+#     The built-in token cannot push merges that touch .github/workflows, which upstream does from time to time.
+#   - disable the inherited Fossify workflows (pr, testing-build, release, prepare-release-pr, ...) in the Actions tab
+name: Sync upstream
+
+on:
+    schedule:
+        - cron: "0 4 * * 1"
+    workflow_dispatch:
+
+permissions:
+    contents: write
+    issues: write
+    actions: write
+
+concurrency:
+    group: sync-upstream
+    cancel-in-progress: false
+
+jobs:
+    sync:
+        runs-on: ubuntu-latest
+        steps:
+            - uses: actions/checkout@v5
+              with:
+                  ref: webdav-remote
+                  fetch-depth: 0
+                  token: ${{ secrets.SYNC_TOKEN || github.token }}
+
+            - name: Fetch upstream
+              id: fetch
+              run: |
+                  git remote add upstream https://github.com/FossifyOrg/Gallery.git
+                  git fetch upstream main
+                  if git merge-base --is-ancestor upstream/main HEAD; then
+                      echo "Already up to date with upstream."
+                      echo "changed=false" >> "$GITHUB_OUTPUT"
+                  else
+                      echo "New upstream commits:"
+                      git log --oneline HEAD..upstream/main
+                      echo "changed=true" >> "$GITHUB_OUTPUT"
+                  fi
+
+            - name: Merge
+              if: steps.fetch.outputs.changed == 'true'
+              run: |
+                  git config user.name "github-actions[bot]"
+                  git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+                  if ! git merge --no-edit upstream/main; then
+                      git merge --abort
+                      gh issue create --title "Upstream merge conflict ($(date +%F))" \
+                          --body "Merging FossifyOrg/Gallery main into webdav-remote failed. Merge it by hand: \`git fetch upstream && git merge upstream/main\`." || true
+                      exit 1
+                  fi
+              env:
+                  GH_TOKEN: ${{ github.token }}
+
+            - uses: actions/setup-java@v5
+              if: steps.fetch.outputs.changed == 'true'
+              with:
+                  distribution: temurin
+                  java-version: 21
+            - uses: gradle/actions/setup-gradle@v4
+              if: steps.fetch.outputs.changed == 'true'
+
+            - name: Build check (nothing is pushed if this fails)
+              if: steps.fetch.outputs.changed == 'true'
+              run: ./gradlew assembleFossDebug --stacktrace
+
+            - name: Push and start the release
+              if: steps.fetch.outputs.changed == 'true'
+              run: |
+                  git push origin HEAD:webdav-remote
+                  gh workflow run release-fork.yml --ref webdav-remote
+              env:
+                  GH_TOKEN: ${{ github.token }}

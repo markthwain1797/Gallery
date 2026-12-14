@@ -1,11 +1,10 @@
-# Put this at .github/workflows/build-debug.yml in your fork.
 # Builds a debug APK on GitHub's runners (Android SDK and network included).
 #
 # Signing: for new APKs to install OVER the old one, every build must be signed with the same key. The key comes from
 #   1. a tracked file named debug.keystore anywhere in the repo, or
-#   2. the repository secret DEBUG_KEYSTORE_BASE64 (see SIGNING.md)
+#   2. the repository secret DEBUG_KEYSTORE_BASE64 (base64 of the keystore file)
 # (alias androiddebugkey, store/key password "android"). The build is passed the key via DEBUG_KEYSTORE_PATH
-# (needs patch 0010) and then FAILS if the APK's certificate is not the one from the keystore, so a wrongly
+# (read by app/build.gradle.kts) and then FAILS if the APK's certificate is not the one from the keystore, so a wrongly
 # signed APK can never be mistaken for an updatable one.
 name: Build debug APK
 
@@ -65,7 +64,7 @@ jobs:
                   echo "APK certificate SHA-256:        $actual"
                   echo "Expected (fixed key) SHA-256:   $EXPECTED_CERT_SHA256"
                   if [ "$actual" != "$EXPECTED_CERT_SHA256" ]; then
-                      echo "::error::The APK is NOT signed with the fixed key, it cannot update the installed app. Is patch 0010 applied?"
+                      echo "::error::The APK is NOT signed with the fixed key, it cannot update the installed app. Is DEBUG_KEYSTORE_PATH picked up by app/build.gradle.kts?"
                       echo "Debug keystores on this machine:"
                       find / -name 'debug.keystore' -not -path '/proc/*' 2>/dev/null | while read -r f; do
                           echo "  $f"; keytool -list -keystore "$f" -storepass android 2>/dev/null | grep -i "SHA-256" || true
