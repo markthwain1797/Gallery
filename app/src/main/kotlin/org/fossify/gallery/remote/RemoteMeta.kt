@@ -9,10 +9,7 @@ import androidx.room.OnConflictStrategy
 import androidx.room.PrimaryKey
 import androidx.room.Query
 
-/**
- * Remote-only data kept beside the regular `media` row (which stays untouched, so upstream merges stay easy):
- * the etag drives incremental sync and cache invalidation, lat/lon feed a later map view.
- */
+/** Remote-only data kept beside the regular `media` row, which stays untouched so upstream merges stay easy. */
 @Entity(tableName = "remote_media", indices = [Index(value = ["full_path"], unique = true)])
 data class RemoteMeta(
     @PrimaryKey(autoGenerate = true) var id: Long?,
@@ -22,7 +19,6 @@ data class RemoteMeta(
     @ColumnInfo(name = "exif_checked") var exifChecked: Boolean,
     @ColumnInfo(name = "latitude") var latitude: Double?,
     @ColumnInfo(name = "longitude") var longitude: Double?,
-    /** where the date taken came from, one of SOURCE_* */
     @ColumnInfo(name = "date_source", defaultValue = "0") var dateSource: Int = SOURCE_MODIFIED,
 )
 

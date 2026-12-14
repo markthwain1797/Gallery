@@ -3,10 +3,7 @@ package org.fossify.gallery.remote
 import android.content.Context
 import java.util.concurrent.atomic.AtomicBoolean
 
-/**
- * Entry point the UI calls to refresh remote albums. Throttled and single-flight, so calling it from
- * onResume() is cheap. Replace with WorkManager (Wi-Fi + charging constraints) once background sync is wanted.
- */
+/** Entry point the UI calls to refresh remote albums. */
 object RemoteSync {
     private const val MIN_INTERVAL_MS = 5 * 60 * 1000L
     private val running = AtomicBoolean(false)
@@ -14,7 +11,6 @@ object RemoteSync {
     fun isRunning() = running.get()
     private var lastRun = 0L
 
-    /** Callbacks run on the worker thread (post to the UI yourself). [onError] gets one line per failed account. */
     fun syncAllAsync(
         context: Context,
         force: Boolean = false,
@@ -52,7 +48,6 @@ object RemoteSync {
                     val indexer = RemoteIndexer(app, account, client)
                     runCatching { if (indexer.sync().isNotEmpty()) changed = true }
                         .onFailure { onError("${account.id}: ${it.javaClass.simpleName}: ${it.message}") }
-                    // first sync is fast (listing only); dates/GPS follow in small batches
                     var batches = 0
                     runCatching {
                         while (indexer.enrichExif() > 0) {
@@ -61,7 +56,6 @@ object RemoteSync {
                         }
                     }.onFailure { RemoteLog.e("enrich", it) }
                 }
-                // upload new local photos; the first account is the upload target
                 accounts.firstOrNull()?.let { account ->
                     val client = RemoteClients.forAccount(app, account.id)
                     if (client != null) {

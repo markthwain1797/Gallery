@@ -113,14 +113,12 @@ abstract class GalleryDatabase : RoomDatabase() {
             }
         }
 
-        // files without any date are looked at again (better JPEG reading, timestamps in file names)
         private val MIGRATION_14_15 = object : Migration(14, 15) {
             override fun migrate(database: SupportSQLiteDatabase) {
                 database.execSQL("UPDATE remote_media SET exif_checked = 0 WHERE date_source = 0")
             }
         }
 
-        // remember where each date came from, and read everything again (the first run never got to read EXIF)
         private val MIGRATION_13_14 = object : Migration(13, 14) {
             override fun migrate(database: SupportSQLiteDatabase) {
                 database.execSQL("ALTER TABLE remote_media ADD COLUMN date_source INTEGER NOT NULL DEFAULT 0")
@@ -128,7 +126,6 @@ abstract class GalleryDatabase : RoomDatabase() {
             }
         }
 
-        // dates are now also derived from file names and videos: read every remote file's metadata again
         private val MIGRATION_12_13 = object : Migration(12, 13) {
             override fun migrate(database: SupportSQLiteDatabase) {
                 database.execSQL("UPDATE remote_media SET exif_checked = 0")

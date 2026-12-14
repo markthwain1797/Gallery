@@ -9,17 +9,10 @@ import org.fossify.gallery.helpers.REMOTE_DEDUP_NAME
 import org.fossify.gallery.helpers.REMOTE_DEDUP_OFF
 import java.io.File
 
-/**
- * A local photo can have a copy ("twin") on the server, e.g. from the nightly upload. When such a photo is deleted
- * or edited the user decides: this device only, the server only, or both. Twins are found with the same rule that
- * hides server copies in "All media" (same name and, unless set to name-only, the same size).
- *
- * Everything here is inert without a configured remote account, so local-only use is unchanged.
- */
+/** Local photos that also exist on the server ("twins"): delete or edit them locally, remotely or both. */
 object RemoteTwins {
     enum class Scope { LOCAL, REMOTE, BOTH }
 
-    /** Cheap check without database access: is a remote account configured at all? */
     fun enabled(context: Context): Boolean = RemoteAccountStore(context).hasAny()
 
     /** Looks up twins on a background thread, then calls [onResult] on the UI thread (empty map = no twins). */
@@ -36,7 +29,6 @@ object RemoteTwins {
         }.start()
     }
 
-    /** local path -> remote twin paths; only entries that have twins. Blocking (database). */
     fun twinsOf(context: Context, localPaths: List<String>): Map<String, List<String>> {
         val mode = context.config.remoteDedupMode
         if (mode == REMOTE_DEDUP_OFF) return emptyMap()
@@ -55,7 +47,6 @@ object RemoteTwins {
         return out
     }
 
-    /** @param onChoice null = cancelled */
     fun askScope(activity: Activity, title: String, onChoice: (Scope?) -> Unit) {
         val labels = arrayOf("This device only", "Server only", "Both", "Cancel")
         AlertDialog.Builder(activity)
@@ -74,7 +65,6 @@ object RemoteTwins {
             .show()
     }
 
-    // ---- "edit both": the editor is opened on the local file, the saved result is then also sent to the twin ----
 
     private class Pending(val localPath: String, val twin: String, val at: Long)
 
@@ -85,7 +75,6 @@ object RemoteTwins {
         pending = Pending(localPath, twin, System.currentTimeMillis())
     }
 
-    /** Called by the editor when it starts: returns the twin to update as well, if this edit was started with "Both". */
     fun claimPendingBoth(editedPath: String?): String? {
         val p = pending ?: return null
         if (System.currentTimeMillis() - p.at > 60_000) {

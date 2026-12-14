@@ -380,13 +380,10 @@ class EditActivity : BaseCropActivity() {
         oldExif = readExif(uri!!)
     }
 
-    /** Set when the editor was opened on a copy of a remote file: saving always replaces that remote file. */
-    /** Set when the edit was started with "Both": the saved result is also sent to this server copy. */
     private var alsoRemoteTwin: String? = null
 
     private val remotePath: String? by lazy { intent.getStringExtra(RemoteEdit.EXTRA_REMOTE_PATH) }
 
-    /** Chosen in the "overwrite or rename" question: null = replace the original, else the new file name. */
     private var remoteSaveName: String? = null
 
     private fun startSaveFlow(overwrite: Boolean) {
@@ -395,7 +392,6 @@ class EditActivity : BaseCropActivity() {
             continueSaveFlow(overwrite)
             return
         }
-        // Remote files: always ask whether to replace the original or keep it and save under another name
         RemoteEdit.askTarget(this, remote) { newName ->
             remoteSaveName = newName
             continueSaveFlow(true) // the editor writes to its local working copy either way
@@ -1047,7 +1043,6 @@ class EditActivity : BaseCropActivity() {
                 finish()
             } else {
                 alsoRemoteTwin = null
-                // "Both": now the server copy, asked like any remote edit (overwrite or copy); finish afterwards
                 RemoteEdit.pushLocalFileToTwin(this, File(path), twin) { finish() }
             }
         }

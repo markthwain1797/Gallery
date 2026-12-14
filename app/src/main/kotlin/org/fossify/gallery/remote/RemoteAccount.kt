@@ -12,10 +12,7 @@ import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
-/**
- * @param baseUrl WebDAV endpoint, e.g. https://files.example.com/dav  (FileBrowser Quantum, Nextcloud, ...)
- * @param roots   dav paths that are scanned and shown as albums, e.g. ["/Photos", "/Camera Uploads"]
- */
+/** One WebDAV account: endpoint, credentials and the folders shown as albums. */
 data class RemoteAccount(
     val id: String,
     val baseUrl: String,
@@ -24,7 +21,6 @@ data class RemoteAccount(
     val roots: List<String>,
 )
 
-/** Accounts live in plain SharedPreferences; only the password is encrypted (Android Keystore, AES-GCM). */
 class RemoteAccountStore(context: Context) {
     private val prefs = context.applicationContext.getSharedPreferences("remote_accounts", Context.MODE_PRIVATE)
 
@@ -44,10 +40,8 @@ class RemoteAccountStore(context: Context) {
 
     fun get(id: String) = all().firstOrNull { it.id == id }
 
-    /** True if at least one account is stored. No decryption, no database. */
     fun hasAny(): Boolean = JSONArray(prefs.getString(KEY, "[]")).length() > 0
 
-    /** For the settings export: everything except passwords (they are bound to this device's keystore). */
     fun exportJson(): String {
         val arr = JSONArray()
         all().forEach {
@@ -59,7 +53,6 @@ class RemoteAccountStore(context: Context) {
         return arr.toString()
     }
 
-    /** Imports accounts from a settings file. Existing passwords are kept. @return accounts that still need a password */
     fun importJson(json: String): Int {
         var missing = 0
         val arr = JSONArray(json)

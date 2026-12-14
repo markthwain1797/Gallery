@@ -13,11 +13,7 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 
-/**
- * Keeps the process alive while a remote sync runs. Without a foreground service Android freezes background apps
- * and cuts their network ("Unable to resolve host"), so reading the metadata of tens of thousands of files would
- * crawl or fail. The service itself does no work: RemoteSync runs its thread and reports progress here.
- */
+/** Keeps the process alive while a remote sync runs. */
 class RemoteSyncService : Service() {
     private var wakeLock: PowerManager.WakeLock? = null
 
@@ -70,7 +66,6 @@ class RemoteSyncService : Service() {
                 ContextCompat.startForegroundService(context, Intent(context, RemoteSyncService::class.java))
                 active = true
             } catch (e: Exception) {
-                // not allowed right now (app in background): the sync still runs, just without the protection
                 RemoteLog.e("service start", e)
             }
         }
@@ -85,7 +80,6 @@ class RemoteSyncService : Service() {
             try {
                 context.getSystemService(NotificationManager::class.java).notify(ID, notification(context, text))
             } catch (e: Exception) {
-                // progress is cosmetic
             }
         }
     }

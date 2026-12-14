@@ -279,7 +279,6 @@ fun getPermissionsToRequest(): Collection<Int> {
     return permissions
 }
 
-// remote (WebDAV) settings: keys in the preferences and in the exported settings file
 const val REMOTE_ACCOUNTS = "remote_accounts"
 const val REMOTE_AUTO_UPLOAD = "remote_auto_upload"
 const val REMOTE_UPLOAD_UNMETERED_ONLY = "remote_upload_unmetered_only"

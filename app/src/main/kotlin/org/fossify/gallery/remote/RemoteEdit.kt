@@ -13,10 +13,7 @@ import org.fossify.commons.helpers.REAL_FILE_PATH
 import org.fossify.gallery.activities.EditActivity
 import java.io.File
 
-/**
- * Crop / rotate / draw / filter for remote images. The editor works on a private local copy; saving replaces the
- * file on the server 1:1 (same name, same folder). Only formats the editor can write back are allowed.
- */
+/** Crop / rotate / draw / filter for remote images. */
 object RemoteEdit {
     const val EXTRA_REMOTE_PATH = "gallery_remote_path"
     private val EDITABLE = setOf("jpg", "jpeg", "png", "webp")
@@ -31,7 +28,6 @@ object RemoteEdit {
         Thread {
             try {
                 val original = RemoteFileOps(activity).materialize(path) ?: error("Download failed")
-                // a private copy: the cache copy may be trimmed away while the editor is open
                 val dir = File(activity.cacheDir, "remote_edit").apply { mkdirs() }
                 val work = File(dir, RemotePath.name(path))
                 original.copyTo(work, overwrite = true)
@@ -54,10 +50,6 @@ object RemoteEdit {
         }.start()
     }
 
-    /**
-     * "Both": a local file was edited and saved; send the result to its server twin as well. Asks overwrite or copy.
-     * [onDone] runs on the UI thread in every case (also if the question is cancelled).
-     */
     fun pushLocalFileToTwin(activity: Activity, saved: File, twin: String, onDone: () -> Unit) {
         askTarget(activity, twin, onCancel = onDone) { newName ->
             Toast.makeText(activity, "Updating the server copy...", Toast.LENGTH_SHORT).show()
@@ -71,12 +63,6 @@ object RemoteEdit {
         }
     }
 
-    /**
-     * The viewer's rotate buttons only turn the displayed image; this stores that rotation on the server. Asks
-     * whether to replace the original or save a copy, like the editor. JPEGs are rotated losslessly through the EXIF
-     * orientation tag, PNG and WebP are re-encoded.
-     * @param onDone UI thread, true if the file was stored
-     */
     fun saveRotated(activity: Activity, path: String, degrees: Int, onDone: (Boolean) -> Unit) {
         val ext = path.substringAfterLast('.', "").lowercase()
         if (ext !in EDITABLE) {
@@ -130,10 +116,6 @@ object RemoteEdit {
     private fun webp() =
         if (android.os.Build.VERSION.SDK_INT >= 30) Bitmap.CompressFormat.WEBP_LOSSLESS else Bitmap.CompressFormat.WEBP
 
-    /**
-     * Always asked before a remote file is saved: replace the original, or keep it and save a copy with another
-     * name in the same server folder. [onChoice] runs on the UI thread: null = overwrite, else the new file name.
-     */
     fun askTarget(
         activity: Activity,
         remotePath: String,
@@ -154,7 +136,6 @@ object RemoteEdit {
         val ext = remotePath.substringAfterLast('.', "")
         val base = RemotePath.name(remotePath).substringBeforeLast('.')
         RemoteSettingsUi.promptText(activity, "File name for the copy", "${base}_edited.$ext", "File name") { typed ->
-            // keep the original format: the editor encodes by the working copy's extension
             val name = typed.trim().let { if (it.endsWith(".$ext", ignoreCase = true)) it else "$it.$ext" }
             if (name.isBlank() || '/' in name || name.startsWith(".")) {
                 Toast.makeText(activity, "Invalid file name", Toast.LENGTH_SHORT).show()
@@ -180,11 +161,6 @@ object RemoteEdit {
         }
     }
 
-    /**
-     * Uploads the edited local file. [newName] == null replaces the remote original (etag-checked); otherwise it
-     * is stored as a new file next to the original and never overwrites anything.
-     * Blocking. @return null on success, else an error text
-     */
     fun commit(
         activity: Activity,
         remotePath: String,

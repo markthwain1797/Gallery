@@ -7,7 +7,6 @@ import android.widget.FrameLayout
 import androidx.appcompat.app.AlertDialog
 
 object RemoteSettingsUi {
-    /** Single text field dialog; [onOk] gets the trimmed text (may be empty). */
     fun promptText(activity: Activity, title: String, initial: String, hint: String, onOk: (String) -> Unit) {
         val pad = (20 * activity.resources.displayMetrics.density).toInt()
         val input = EditText(activity).apply {

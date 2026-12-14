@@ -667,7 +667,6 @@ class MainActivity : SimpleActivity(), DirectoryOperationsListener {
             } else {
                 if (RemoteTwins.enabled(this)) {
                     // the adapter was just set to null, so its list is empty and would lose the remote folders:
-                    // reload from the DB instead
                     getDirectories()
                 } else {
                     ensureBackgroundThread {

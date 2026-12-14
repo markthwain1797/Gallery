@@ -15,10 +15,7 @@ import org.fossify.gallery.databases.GalleryDatabase
 import java.text.DateFormat
 import java.util.Date
 
-/**
- * Info dialog for remote files. The stock properties dialog and "show on map" read the file from disk, which
- * does not exist for remote media; this one reads the first ~160 KB from the server instead.
- */
+/** Info dialog for remote files. */
 object RemoteProperties {
     private const val HEAD_BYTES = 160L * 1024
 

@@ -906,7 +906,6 @@ class SettingsActivity : SimpleActivity() {
         }
     }
 
-    // ---------- remote (WebDAV) ----------
 
     private fun setupRemote() {
         binding.settingsRemoteAccountHolder.setOnClickListener {
@@ -976,7 +975,6 @@ class SettingsActivity : SimpleActivity() {
         binding.settingsRemoteDiagnosticsHolder.setOnClickListener { RemoteLog.show(this) }
     }
 
-    /** The upload options only matter (and are only shown) while auto-upload is on. */
     private fun updateRemoteUploadOptionsVisibility() {
         val on = config.remoteAutoUpload
         binding.settingsRemoteUploadUnmeteredHolder.beVisibleIf(on)

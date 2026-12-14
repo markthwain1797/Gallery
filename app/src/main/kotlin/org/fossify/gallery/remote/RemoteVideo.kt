@@ -9,11 +9,7 @@ import androidx.media3.exoplayer.source.MediaSource
 import androidx.media3.exoplayer.source.ProgressiveMediaSource
 import java.io.IOException
 
-/**
- * Streams a remote video through ExoPlayer: authenticated HTTP range requests straight against the WebDAV URL,
- * so seeking works and nothing is downloaded up front. Replaces the File/Content data source in
- * VideoFragment.initExoPlayer() for remote paths.
- */
+/** Streams a remote video through ExoPlayer with authenticated range requests. */
 fun buildRemoteMediaSource(context: Context, client: WebDavClient, path: String): MediaSource {
     val http = OkHttpDataSource.Factory(client.okHttp)
         .setDefaultRequestProperties(mapOf("Authorization" to client.authHeader))
@@ -22,10 +18,7 @@ fun buildRemoteMediaSource(context: Context, client: WebDavClient, path: String)
         .createMediaSource(MediaItem.fromUri(url))
 }
 
-/**
- * Lets MediaMetadataRetriever read a remote video through range requests (used for video thumbnails), with a
- * one-block read-ahead because the retriever issues many tiny reads.
- */
+/** Lets MediaMetadataRetriever read a remote video through range requests. */
 class RangeMediaDataSource(private val client: WebDavClient, private val davPath: String) : MediaDataSource() {
     private val total: Long by lazy { client.stat(davPath)?.size ?: -1L }
     private var blockStart = -1L

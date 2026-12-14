@@ -1109,7 +1109,6 @@ class MediaActivity : SimpleActivity(), MediaOperationsListener {
         }
     }
 
-    /** Remote files are deleted on the server for good (no recycle bin). Failed ones reappear after the refresh. */
     private fun deleteRemoteItems(paths: List<String>) {
         toast("Deleting ${paths.size} remote file(s)...")
         ensureBackgroundThread {

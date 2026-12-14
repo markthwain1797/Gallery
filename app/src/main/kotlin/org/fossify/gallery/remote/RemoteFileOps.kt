@@ -5,13 +5,7 @@ import androidx.exifinterface.media.ExifInterface
 import org.fossify.gallery.databases.GalleryDatabase
 import java.io.File
 
-/**
- * Everything that changes remote files. All functions block: call them from a background thread.
- *
- * Edit flow (crop / rotate / EXIF): local original -> edit a copy -> [commitEdit] -> safe replace on the server
- * (etag check + temp upload + MOVE) -> refresh index and caches. If the file changed on the server in the
- * meantime a [DavConflictException] is thrown and nothing is overwritten.
- */
+/** Everything that changes remote files. */
 class RemoteFileOps(private val context: Context) {
     private val db get() = GalleryDatabase.getInstance(context.applicationContext)
     private val cache = RemoteCache(context)
@@ -25,17 +19,12 @@ class RemoteFileOps(private val context: Context) {
         return cache.cachedOriginal(path, etag.ifEmpty { null })?.path
     }
 
-    /** Local file the editor / viewer can work on. */
     fun materialize(path: String): File? {
         val etag = db.RemoteMetaDao().get(path)?.etag
         knownEtags[path] = etag.orEmpty()
         return cache.original(client(path), path, etag)
     }
 
-    /**
-     * Uploads [edited] over the remote file that [path] points to.
-     * @param edited the editor's output (same format as the original, e.g. a re-encoded JPEG)
-     */
     fun commitEdit(path: String, edited: File, mimeType: String) {
         val c = client(path)
         val meta = db.RemoteMetaDao().get(path) ?: error("Not indexed: $path")
@@ -45,7 +34,6 @@ class RemoteFileOps(private val context: Context) {
         reindex(path) // picks up the new etag, size and mtime from the server
     }
 
-    /** Stores [edited] as [newName] in the folder of [path]. Never overwrites: throws DavConflictException if it exists. */
     fun saveAs(path: String, edited: File, mimeType: String, newName: String) {
         val c = client(path)
         val dir = RemotePath.davPath(RemotePath.parent(path))
@@ -62,7 +50,6 @@ class RemoteFileOps(private val context: Context) {
         reindex(path) // the new file appears in the same album
     }
 
-    /** Rewrites EXIF fields of a remote JPEG without re-encoding pixels. [edit] mutates the local copy. */
     fun editExif(path: String, edit: (ExifInterface) -> Unit) {
         val local = materialize(path) ?: error("Cannot download $path")
         val work = File(local.parentFile, "edit-${local.name}")

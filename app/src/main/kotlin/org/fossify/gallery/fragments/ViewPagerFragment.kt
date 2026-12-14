@@ -100,7 +100,6 @@ abstract class ViewPagerFragment : Fragment() {
     fun getPathToLoad(medium: Medium): String {
         val context = context ?: return medium.path
         if (RemotePath.isRemote(medium.path)) {
-            // viewer widgets need a real file: use the downloaded copy once PhotoFragment has fetched it
             return RemoteFileOps(context).cachedPath(medium.path) ?: medium.path
         }
         return if (context.isPathOnOTG(medium.path)) {

@@ -10,15 +10,7 @@ import java.io.File
 import java.security.MessageDigest
 import java.util.concurrent.Semaphore
 
-/**
- * Two bounded on-disk caches, both keyed by path + etag so an edit on the server (new etag) invalidates them:
- *  - thumbnails: ~512px WebP, what the grid shows
- *  - originals: full files, what the viewer / editor need as a local File
- *
- * Plain WebDAV has no preview endpoint. Thumbnails are therefore produced in two steps of increasing cost:
- *  1. JPEGs usually carry a small embedded thumbnail in the first ~160 KB: one tiny ranged request.
- *  2. Otherwise the file is downloaded once and scaled down.
- */
+/** Bounded on-disk caches for thumbnails and original files, keyed by path + etag. */
 class RemoteCache(context: Context) {
     private val thumbDir = File(context.cacheDir, "remote_thumbs").apply { mkdirs() }
     private val originalDir = File(context.cacheDir, "remote_originals").apply { mkdirs() }
@@ -28,7 +20,6 @@ class RemoteCache(context: Context) {
         if (out.exists()) return out.also { it.setLastModified(System.currentTimeMillis()) }
         gate.acquire()
         try {
-            // another request may have produced it while we were waiting for a slot
             if (out.exists()) return out
             val davPath = RemotePath.davPath(path)
 
@@ -36,8 +27,6 @@ class RemoteCache(context: Context) {
                 embeddedThumbnail(client, davPath)?.let { return save(it, out) }
             }
 
-            // Reuse a cached original if there is one, otherwise download to a throw-away temp file so that
-            // browsing thousands of thumbnails does not fill the originals cache.
             val cached = originalFile(path, etag).takeIf { it.exists() }
             val src = cached ?: File(thumbDir, key(path, etag) + ".tmp")
             try {
@@ -88,7 +77,6 @@ class RemoteCache(context: Context) {
         }
     }
 
-    /** Local copy of the remote file (downloaded on demand, kept in an LRU cache). Blocking. */
     fun original(client: WebDavClient, path: String, etag: String?): File? {
         val dest = originalFile(path, etag)
         if (dest.exists()) return dest.also { it.setLastModified(System.currentTimeMillis()) }
@@ -102,7 +90,6 @@ class RemoteCache(context: Context) {
         }
     }
 
-    /** The local copy if it is already cached, else null. Never touches the network. */
     fun cachedOriginal(path: String, etag: String?): File? = originalFile(path, etag).takeIf { it.exists() }
 
     fun forget(path: String) {
@@ -111,7 +98,6 @@ class RemoteCache(context: Context) {
             .filter { it.name.startsWith(prefix) }.forEach { it.delete() }
     }
 
-    // ---------- internals ----------
 
     private fun embeddedThumbnail(client: WebDavClient, davPath: String): Bitmap? = try {
         client.get(davPath, 0L until EMBEDDED_HEAD_BYTES).use { resp ->
@@ -164,9 +150,7 @@ class RemoteCache(context: Context) {
     private fun webp() =
         if (android.os.Build.VERSION.SDK_INT >= 30) Bitmap.CompressFormat.WEBP_LOSSY else Bitmap.CompressFormat.WEBP
 
-    /** LRU by last-modified; touched on every hit. In-flight temp files are left alone. */
     private fun trim(dir: File, maxBytes: Long) {
-        // snapshot time and size first: other threads touch files while we sort, and a comparator that sees
         // changing values makes TimSort throw
         class Entry(val file: File, val time: Long, val size: Long)
         val entries = dir.listFiles()
@@ -188,7 +172,6 @@ class RemoteCache(context: Context) {
         const val MAX_THUMB_BYTES = 400L * 1024 * 1024
         const val MAX_ORIGINAL_BYTES = 1500L * 1024 * 1024
 
-        /** At most 3 thumbnails are produced at a time; a grid screen would otherwise open dozens of downloads. */
         val gate = Semaphore(3)
     }
 }

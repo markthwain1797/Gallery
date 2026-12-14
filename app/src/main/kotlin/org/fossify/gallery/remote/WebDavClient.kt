@@ -39,11 +39,7 @@ class DavException(val code: Int, message: String) : IOException("HTTP $code: $m
 /** Thrown when the server file changed since we downloaded it (If-Match / etag check failed). */
 class DavConflictException(path: String) : IOException("Remote file changed: $path")
 
-/**
- * Minimal blocking WebDAV client (RFC 4918) - plain PROPFIND/GET/PUT/MOVE/DELETE/MKCOL, no server-specific
- * extensions, so it behaves the same against FileBrowser Quantum, Nextcloud, nginx, rclone serve, etc.
- * All calls are blocking: use from a background thread.
- */
+/** Minimal blocking WebDAV client (PROPFIND, GET, PUT, MOVE, DELETE, MKCOL) without server-specific extensions. */
 class WebDavClient(account: RemoteAccount, private val http: OkHttpClient = defaultHttp) {
     private val base: HttpUrl = account.baseUrl.trimEnd('/').plus("/").toHttpUrl()
     private val basePath = Uri.decode(base.encodedPath).trimEnd('/')
@@ -58,12 +54,9 @@ class WebDavClient(account: RemoteAccount, private val http: OkHttpClient = defa
 
     private fun request(url: HttpUrl) = Request.Builder().url(url).header("Authorization", authHeader)
 
-    // ---------- read ----------
 
-    /** Lists the direct children of a collection (the collection itself is not included). */
     fun list(davPath: String): List<DavEntry> = propfind(davPath, depth = 1).filter { !it.samePath(davPath) }
 
-    /** Properties of a single resource, or null if it does not exist. */
     fun stat(davPath: String): DavEntry? = try {
         propfind(davPath, depth = 0).firstOrNull()
     } catch (e: DavException) {
@@ -93,11 +86,6 @@ class WebDavClient(account: RemoteAccount, private val http: OkHttpClient = defa
         return resp
     }
 
-    /**
-     * Reads at most [length] bytes starting at [start]. Safe against servers that ignore Range: from offset 0 the
-     * first bytes are still right (and the rest is not read), from any other offset it fails instead of returning
-     * the wrong data.
-     */
     fun readRange(davPath: String, start: Long, length: Int): ByteArray =
         get(davPath, start until start + length).use { resp ->
             if (start > 0 && resp.code != 206) throw IOException("Server does not support range requests")
@@ -127,13 +115,7 @@ class WebDavClient(account: RemoteAccount, private val http: OkHttpClient = defa
         }
     }
 
-    // ---------- write ----------
 
-    /**
-     * Safely replaces a remote file: verifies the etag we edited from, uploads to a hidden temp name next to
-     * it, then MOVEs over the original. A cut connection can therefore never leave a half-written original.
-     * @return the new etag (may be null if the server does not report one)
-     */
     fun replace(davPath: String, file: File, contentType: String, expectedEtag: String?): String? {
         if (expectedEtag != null && stat(davPath)?.etag != expectedEtag) throw DavConflictException(davPath)
         val tmpPath = davPath.substringBeforeLast('/') + "/.upload-${UUID.randomUUID()}.tmp"
@@ -189,7 +171,6 @@ class WebDavClient(account: RemoteAccount, private val http: OkHttpClient = defa
         }
     }
 
-    // ---------- parsing ----------
 
     private fun DavEntry.samePath(other: String) = path.trim('/') == other.trim('/')
 
@@ -230,7 +211,6 @@ class WebDavClient(account: RemoteAccount, private val http: OkHttpClient = defa
             } else if (event == XmlPullParser.END_TAG) {
                 when (p.name) {
                     // A response can carry several propstat blocks (200 for known props, 404 for the rest):
-                    // only the successful ones count.
                     "propstat" -> {
                         val cur = ps
                         val m = merged

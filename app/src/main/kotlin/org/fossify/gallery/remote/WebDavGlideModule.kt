@@ -18,11 +18,7 @@ import org.fossify.gallery.helpers.TYPE_VIDEOS
 import java.io.FileInputStream
 import java.io.InputStream
 
-/**
- * Teaches Glide to load remote (`/webdav~/...`) paths. Every existing `Glide.with(ctx).load(medium.path)` call in the
- * app (grid thumbnails, viewer, video poster) therefore works for remote media without being touched.
- * Coexists with the app's existing AppGlideModule (SvgModule): library modules can be added freely.
- */
+/** Teaches Glide to load remote (`/webdav~/...`) paths. */
 @GlideModule
 class WebDavGlideModule : LibraryGlideModule() {
     override fun registerComponents(context: Context, glide: Glide, registry: Registry) {
@@ -56,8 +52,6 @@ class WebDavGlideModule : LibraryGlideModule() {
                 val etag = GalleryDatabase.getInstance(context).RemoteMetaDao().get(model)?.etag
                 val cache = RemoteCache(context)
                 val isVideo = RemoteIndexer.typeOf(model) == TYPE_VIDEOS
-                // Grid cells ask for small targets -> cached 512px thumbnail. The viewer asks for screen size or
-                // SIZE_ORIGINAL -> the real file from the originals cache. Videos are never downloaded here.
                 val wantsThumb = width in 1..THUMB_MAX && height in 1..THUMB_MAX
                 val file = when {
                     isVideo -> cache.videoThumbnail(client, model, etag)
@@ -83,7 +77,6 @@ class WebDavGlideModule : LibraryGlideModule() {
         override fun cancel() = Unit
         override fun getDataClass() = InputStream::class.java
 
-        // LOCAL lets Glide also keep its decoded/transformed result in its resource cache, on top of ours.
         override fun getDataSource() = DataSource.LOCAL
     }
 

@@ -3,11 +3,7 @@ package org.fossify.gallery.remote
 import androidx.exifinterface.media.ExifInterface
 import java.io.ByteArrayInputStream
 
-/**
- * EXIF from the start of an image on the server. For JPEGs the segment structure is read first, so the EXIF block
- * is fetched completely even when it is preceded by other segments or is larger than the usual first chunk, and
- * files that simply carry no EXIF are recognised without further requests.
- */
+/** EXIF from the start of an image on the server. */
 object JpegExif {
     private const val HEAD = 64 * 1024
     private const val MAX_READ = 512 * 1024
@@ -50,7 +46,6 @@ object JpegExif {
         return ExifInterface(ByteArrayInputStream(bytes))
     }
 
-    /** One line saying why no date could be read; for the diagnostics screen. */
     fun explain(client: WebDavClient, davPath: String): String = try {
         val name = davPath.substringAfterLast('/')
         if (RemoteIndexer.isHeic(name)) {

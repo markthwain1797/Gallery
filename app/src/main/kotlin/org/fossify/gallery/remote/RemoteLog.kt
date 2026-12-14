@@ -12,10 +12,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-/**
- * In-memory ring buffer of remote-related errors, so problems can be read (and copied) on the phone without adb.
- * Shown via the "Remote diagnostics" menu entry.
- */
+/** In-memory ring buffer of remote-related errors, so problems can be read (and copied) on the phone without adb. */
 object RemoteLog {
     private const val TAG = "RemoteGallery"
     private const val MAX = 150
@@ -61,7 +58,6 @@ object RemoteLog {
         }.start()
     }
 
-    /** Examples of files without a date, each with the reason found by looking at the file's start on the server. */
     private fun explainedExamples(activity: Activity, paths: List<String>): String {
         if (paths.isEmpty()) return ""
         val client = RemoteClients.forPath(activity, paths.first())

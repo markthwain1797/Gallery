@@ -902,7 +902,6 @@ class ViewPagerActivity : BaseViewerActivity(), ViewPager.OnPageChangeListener, 
         }
     }
 
-    /** The original "Save as" for a local file; [alsoTwin] additionally rotates the server copy afterwards. */
     private fun saveImageAsLocal(currPath: String, alsoTwin: String?) {
         SaveAsDialog(this, currPath, false) {
             val newPath = it
@@ -1291,7 +1290,6 @@ class ViewPagerActivity : BaseViewerActivity(), ViewPager.OnPageChangeListener, 
         }
     }
 
-    /** Deletes server copies only; the photo shown in the viewer is a different (local) file and stays. */
     private fun deleteRemoteTwins(paths: List<String>) {
         ensureBackgroundThread {
             val ops = RemoteFileOps(this)
@@ -1355,7 +1353,6 @@ class ViewPagerActivity : BaseViewerActivity(), ViewPager.OnPageChangeListener, 
         }
     }
 
-    /** Remote files are deleted on the server for good (no recycle bin) and then dropped from the index. */
     private fun deleteRemote(path: String) {
         mIgnoredPaths.add(path)
         val media = mMediaFiles.filter { !mIgnoredPaths.contains(it.path) } as ArrayList<Medium>

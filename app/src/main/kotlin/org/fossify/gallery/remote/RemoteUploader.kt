@@ -9,19 +9,12 @@ import java.io.File
 import java.util.Locale
 import java.util.UUID
 
-/**
- * Uploads new local photos and videos to the server, replacing a nightly copy job. A file counts as already
- * uploaded when a file with the same name exists anywhere on the server (same rule as the cron script this
- * replaces), so photos that were filed into year folders are never uploaded again. Uploads go to a temp name
- * first and are moved into place, so a cut connection never leaves a half file; name clashes get " (1)", " (2)".
- * The file's modification time is sent along (X-OC-Mtime), servers that ignore it just stamp the upload time.
- */
+/** Uploads new local photos and videos to the server, replacing a nightly copy job. */
 class RemoteUploader(
     private val context: Context,
     private val account: RemoteAccount,
     private val client: WebDavClient,
 ) {
-    /** @return number of uploaded files, or -1 if uploading is off or not allowed right now */
     fun run(progress: (String) -> Unit = {}): Int {
         val cfg = context.config
         if (!cfg.remoteAutoUpload) return -1
@@ -40,7 +33,6 @@ class RemoteUploader(
                     .filter { it.isFile && it.extension.lowercase(Locale.ROOT) in MEDIA && it.name.lowercase(Locale.ROOT) !in onServer }
                     .toList()
             }
-            // several local files can share a name; the first one wins, like in the script
             .distinctBy { it.name.lowercase(Locale.ROOT) }
 
         var uploaded = 0
@@ -53,7 +45,6 @@ class RemoteUploader(
             } catch (e: Exception) {
                 failed++
                 RemoteLog.e("upload ${file.name}", e)
-                // a lost connection fails every following file as well: stop and try again next time
                 if (e is java.net.SocketException || e is java.net.UnknownHostException || e is java.net.SocketTimeoutException) {
                     return uploaded
                 }
@@ -63,7 +54,6 @@ class RemoteUploader(
         return uploaded
     }
 
-    /** Server folder (dav path) the uploads go to. */
     fun targetFolder(): String {
         val configured = context.config.remoteUploadTarget.trim()
         val base = configured.ifEmpty { (account.roots.firstOrNull() ?: "") + "/_Upload" }
@@ -86,7 +76,6 @@ class RemoteUploader(
                         client.move(tmp, finalPath, overwrite = false)
                         return
                     } catch (e: DavConflictException) {
-                        // someone created it in the meantime: try the next name
                     }
                 }
                 if (++i > MAX_SUFFIX) throw IllegalStateException("no free name for ${file.name}")

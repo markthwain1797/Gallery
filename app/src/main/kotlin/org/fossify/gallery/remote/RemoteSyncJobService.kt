@@ -9,7 +9,6 @@ import android.content.Context
 import org.fossify.gallery.extensions.config
 import java.util.concurrent.TimeUnit
 
-/** Daily background run of the remote sync (and the upload, if enabled) on an unmetered network. */
 class RemoteSyncJobService : JobService() {
     override fun onStartJob(params: JobParameters): Boolean {
         RemoteSync.syncAllAsync(applicationContext, force = true, onFinished = { jobFinished(params, false) })
@@ -21,7 +20,6 @@ class RemoteSyncJobService : JobService() {
     companion object {
         private const val JOB_ID = 4712
 
-        /** Schedules or cancels the daily job depending on whether auto-upload is on. Cheap, call whenever. */
         fun ensureScheduled(context: Context) {
             val scheduler = context.getSystemService(JobScheduler::class.java)
             if (!context.config.remoteAutoUpload) {

@@ -3,7 +3,6 @@ package org.fossify.gallery.remote
 import android.content.Context
 import java.util.concurrent.ConcurrentHashMap
 
-/** One shared [WebDavClient] per account, created lazily from the stored account. */
 object RemoteClients {
     private val clients = ConcurrentHashMap<String, WebDavClient>()
 

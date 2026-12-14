@@ -7,10 +7,7 @@ import android.widget.LinearLayout
 import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
 
-/**
- * Minimal setup screen for one WebDAV account (add / edit / remove). Deliberately plain: programmatic views,
- * no layout resources, so it is easy to replace by a proper settings screen later.
- */
+/** Minimal setup screen for one WebDAV account (add / edit / remove). */
 class RemoteAccountDialog(private val activity: Activity, private val onChanged: () -> Unit) {
     private val store = RemoteAccountStore(activity)
 

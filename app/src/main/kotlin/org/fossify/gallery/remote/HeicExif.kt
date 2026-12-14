@@ -4,12 +4,7 @@ import androidx.exifinterface.media.ExifInterface
 import java.io.ByteArrayInputStream
 import java.nio.ByteBuffer
 
-/**
- * EXIF of HEIC/HEIF files without downloading them. Their EXIF block usually sits after the image data, so the
- * first 64 KB (enough for JPEG) do not contain it. Instead: read the first 128 KB, find the `Exif` item in the
- * ISO-BMFF `meta` box (iinf = which item is Exif, iloc = where it is), then fetch just those bytes and wrap them
- * as a minimal JPEG so ExifInterface can parse them.
- */
+/** EXIF of HEIC/HEIF files without downloading them. */
 object HeicExif {
     private const val HEAD = 128 * 1024
 
@@ -19,7 +14,6 @@ object HeicExif {
         if (length <= 8 || length > 1_000_000) return null
         val item = client.readRange(davPath, offset, length.toInt())
         if (item.size < 8) return null
-        // item = u32 offset of the TIFF header, then data; the TIFF header ("II*\0"/"MM\0*") follows that offset
         val tiffStart = 4 + ByteBuffer.wrap(item, 0, 4).int
         if (tiffStart < 4 || tiffStart >= item.size) return null
         val tiff = item.copyOfRange(tiffStart, item.size)
@@ -61,7 +55,6 @@ object HeicExif {
         return out
     }
 
-    /** @return absolute file offset and length of the Exif item, or null */
     private fun locateExif(b: ByteArray): Pair<Long, Long>? {
         val meta = boxes(b, 0, b.size).firstOrNull { it.type == "meta" } ?: return null
         val children = boxes(b, meta.dataStart + 4, meta.end) // meta is a "full box": 4 bytes version/flags

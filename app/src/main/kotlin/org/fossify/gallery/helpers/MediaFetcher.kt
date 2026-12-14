@@ -40,7 +40,6 @@ class MediaFetcher(val context: Context) {
         }
 
         if (RemotePath.isRemote(curPath)) {
-            // Remote albums are served from the index that RemoteIndexer keeps in sync; no filesystem scan
             val remote = ArrayList(
                 GalleryDatabase.getInstance(context).MediumDao().getMediaFromPath(curPath)
                     .filter { it.type and filterMedia != 0 }
@@ -95,7 +94,6 @@ class MediaFetcher(val context: Context) {
         return curMedia
     }
 
-    /** Paths of all indexed remote albums, for views that span every folder ("all media"). */
     fun getRemoteFolders(): List<String> {
         if (!RemoteAccountStore(context).hasAny()) return emptyList() // local-only use: nothing to look up
         return GalleryDatabase.getInstance(context).DirectoryDao().getAll().map { it.path }.filter { RemotePath.isRemote(it) }

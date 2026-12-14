@@ -21,15 +21,8 @@ import java.util.TimeZone
 import java.util.concurrent.Callable
 import java.util.concurrent.Executors
 
-/**
- * Mirrors a WebDAV tree into the app's own `media` / `directories` tables, so the existing UI (which reads
- * those tables) shows remote folders as albums with no special casing. Blocking - run on a background thread.
- *
- * Sync is incremental: a file is only touched again when its etag changed. Date taken and GPS are filled in by
- * [enrichExif] afterwards, from the first 64 KB of each file, so the first sync is fast even for huge libraries.
- */
+/** Mirrors a WebDAV tree into the `media` / `directories` tables so remote folders show up as albums. */
 class RemoteIndexer(private val context: Context, private val account: RemoteAccount, private val client: WebDavClient) {
-    // Always fetched fresh: the app closes and re-opens the database when activities are destroyed
     private val db get() = GalleryDatabase.getInstance(context.applicationContext)
     private val mediaDao get() = db.MediumDao()
     private val dirDao get() = db.DirectoryDao()
@@ -137,10 +130,6 @@ class RemoteIndexer(private val context: Context, private val account: RemoteAcc
         )
     }
 
-    /**
-     * With "group direct subfolders" on, the app shows a folder hierarchy and the last path segment is enough.
-     * Flat view needs the whole path, otherwise "2024/cars" and "2025/cars" would both read "cars".
-     */
     private fun displayName(dirPath: String): String =
         nameFor(dirPath, account.roots, context.config.groupDirectSubfolders)
 
@@ -155,15 +144,6 @@ class RemoteIndexer(private val context: Context, private val account: RemoteAcc
     private var skipped = 0
     private var meteredBudget = METERED_BUDGET
 
-    /**
-     * Works out date taken (and GPS) for up to [limit] files that have not been looked at yet. Priority:
-     *  1. EXIF date, from a ranged GET of the first 64 KB (images) or the container metadata (videos)
-     *  2. a date in the file name (IMG_20190412_153000, 2019-04-12 ..., WhatsApp names)
-     *  3. the file's creation date, if the server reports one (DAV:creationdate)
-     *  Without any of these the date stays the server's modification time.
-     * Failed files are retried on the next sync. On metered networks only a small budget is processed.
-     * @return how many files were looked at; call again until it returns 0.
-     */
     fun enrichExif(limit: Int = 64): Int {
         val metered = isMetered()
         if (metered && meteredBudget <= 0) return 0
@@ -177,7 +157,6 @@ class RemoteIndexer(private val context: Context, private val account: RemoteAcc
             pool.shutdown()
         }
 
-        // one log line per kind of failure, not one per file (a lost connection fails a whole batch in a second)
         todo.zip(results).filter { !it.second.ok }.groupBy { it.second.error }.forEach { (error, items) ->
             RemoteLog.e("meta ${items.size}x $error, e.g. ${RemotePath.davPath(items.first().first.path)}")
         }
@@ -229,7 +208,6 @@ class RemoteIndexer(private val context: Context, private val account: RemoteAcc
                             exif.latLong?.let { lat = it[0]; lon = it[1] }
                         }
                     } catch (e: Exception) {
-                        // connection problems are retried, an unreadable EXIF block just means "no EXIF"
                         if (e is DavException || e is java.net.SocketException || e is java.net.UnknownHostException ||
                             e is java.net.SocketTimeoutException || e is javax.net.ssl.SSLException
                         ) {
@@ -249,7 +227,6 @@ class RemoteIndexer(private val context: Context, private val account: RemoteAcc
                 else -> MetaResult(true, null, lat, lon, SOURCE_MODIFIED)
             }
         } catch (e: DavException) {
-            // a missing/forbidden file will not get better by retrying; server errors might
             MetaResult(ok = e.code in 400..499, error = "HTTP ${e.code}")
         } catch (e: Exception) {
             MetaResult(false, error = "${e.javaClass.simpleName}: ${e.message}")
@@ -293,7 +270,6 @@ class RemoteIndexer(private val context: Context, private val account: RemoteAcc
         private fun plausible(millis: Long): Boolean =
             millis > 631152000000L && millis < System.currentTimeMillis() + 86_400_000L // 1990 .. tomorrow
 
-        /** IMG_20190412_153000.jpg, 2019-04-12 15.30.00.jpg, IMG-20190412-WA0001.jpg, PXL_20230508_... */
         fun dateFromName(name: String): Long? {
             // 13 digits = Unix time in milliseconds (aviary-image-1562009446869.png, 1433179261501.jpg)
             val m = NAME_DATE.find(name)
@@ -313,10 +289,6 @@ class RemoteIndexer(private val context: Context, private val account: RemoteAcc
             return cal.timeInMillis.takeIf { plausible(it) }
         }
 
-        /**
-         * Album name. Grouped view: last path segment. Flat view: path relative to the configured root folder
-         * (root "/Fotos" -> "Fotos", "/Fotos/2024/cars" -> "2024/cars"), so "2024/cars" and "2025/cars" differ.
-         */
         fun nameFor(dirPath: String, roots: List<String>, grouped: Boolean): String {
             if (grouped) return RemotePath.name(dirPath)
             val dav = RemotePath.davPath(dirPath).trim('/')
@@ -368,7 +340,6 @@ class RemoteIndexer(private val context: Context, private val account: RemoteAcc
 
         fun isHeic(name: String) = name.substringAfterLast('.', "").lowercase() in setOf("heic", "heif")
 
-        /** @return one of the TYPE_* constants, or null for files that are not media */
         fun typeOf(name: String): Int? = when (name.substringAfterLast('.', "").lowercase(Locale.ROOT)) {
             in IMAGES -> TYPE_IMAGES
             "gif" -> TYPE_GIFS

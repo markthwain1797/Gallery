@@ -603,7 +603,6 @@ class Config(context: Context) : BaseConfig(context) {
         get() = prefs.getBoolean(SHOW_PERMISSION_RATIONALE, false)
         set(showPermissionRationale) = prefs.edit().putBoolean(SHOW_PERMISSION_RATIONALE, showPermissionRationale).apply()
 
-    // ---- remote (WebDAV) ----
 
     var remoteAutoUpload: Boolean
         get() = prefs.getBoolean(REMOTE_AUTO_UPLOAD, false)
@@ -613,12 +612,10 @@ class Config(context: Context) : BaseConfig(context) {
         get() = prefs.getBoolean(REMOTE_UPLOAD_UNMETERED_ONLY, true)
         set(value) = prefs.edit().putBoolean(REMOTE_UPLOAD_UNMETERED_ONLY, value).apply()
 
-    /** comma separated, relative to the internal storage root */
     var remoteUploadFolders: String
         get() = prefs.getString(REMOTE_UPLOAD_FOLDERS, "DCIM,Pictures")!!
         set(value) = prefs.edit().putString(REMOTE_UPLOAD_FOLDERS, value).apply()
 
-    /** server folder for uploads; empty = first configured folder + /_Upload */
     var remoteUploadTarget: String
         get() = prefs.getString(REMOTE_UPLOAD_TARGET, "")!!
         set(value) = prefs.edit().putString(REMOTE_UPLOAD_TARGET, value).apply()
