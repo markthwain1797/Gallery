@@ -88,6 +88,8 @@ android {
             }
         }
         release {
+            // the fork installs next to the original Fossify Gallery instead of clashing with it
+            applicationIdSuffix = ".remote"
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(
@@ -221,6 +223,8 @@ dependencies {
 
     ksp(libs.glide.compiler)
     implementation(libs.zjupure.webpdecoder)
+
+    testImplementation(libs.junit)
 
     implementation(libs.bundles.room)
     ksp(libs.androidx.room.compiler)

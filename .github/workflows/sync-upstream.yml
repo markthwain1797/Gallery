@@ -50,6 +50,7 @@ jobs:
               run: |
                   git config user.name "github-actions[bot]"
                   git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+                  git config merge.ours.driver true   # app/lint-baseline.xml: keep the fork's version (see .gitattributes)
                   if ! git merge --no-edit upstream/main; then
                       git merge --abort
                       gh issue create --title "Upstream merge conflict ($(date +%F))" \
@@ -67,9 +68,9 @@ jobs:
             - uses: gradle/actions/setup-gradle@v4
               if: steps.fetch.outputs.changed == 'true'
 
-            - name: Build check (nothing is pushed if this fails)
+            - name: Unit tests and build check (nothing is pushed if this fails)
               if: steps.fetch.outputs.changed == 'true'
-              run: ./gradlew assembleFossDebug --stacktrace
+              run: ./gradlew testFossDebugUnitTest assembleFossDebug --stacktrace
 
             - name: Push and start the release
               if: steps.fetch.outputs.changed == 'true'

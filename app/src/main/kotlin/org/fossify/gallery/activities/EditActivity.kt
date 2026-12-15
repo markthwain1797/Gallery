@@ -973,7 +973,7 @@ class EditActivity : BaseCropActivity() {
             // we are on a background thread here; replace the original on the server, then close
             val newName = remoteSaveName
             val error = RemoteEdit.commit(this, remote, file, newName)
-            toast(error ?: if (newName == null) "Saved on the server" else "Saved as $newName")
+            toast(error ?: if (newName == null) getString(R.string.remote_saved_server) else getString(R.string.remote_saved_as, newName))
             if (error == null) runOnUiThread { finish() }
             return
         }

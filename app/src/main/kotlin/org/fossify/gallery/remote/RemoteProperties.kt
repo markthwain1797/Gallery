@@ -1,5 +1,6 @@
 package org.fossify.gallery.remote
 
+import org.fossify.gallery.R
 import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.Intent
@@ -25,7 +26,7 @@ object RemoteProperties {
                 collect(activity, path)
             } catch (e: Exception) {
                 RemoteLog.e("properties $path", e)
-                Info(listOf("Error" to (e.message ?: e.javaClass.simpleName)), null)
+                Info(listOf(activity.getString(R.string.remote_prop_error) to (e.message ?: e.javaClass.simpleName)), null)
             }
             activity.runOnUiThread { display(activity, result) }
         }.start()
@@ -70,12 +71,12 @@ object RemoteProperties {
         val meta = db.RemoteMetaDao().get(path)
         val fmt = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT)
         val rows = ArrayList<Pair<String, String>>()
-        rows += "Name" to RemotePath.name(path)
-        rows += "Server path" to RemotePath.davPath(path)
+        rows += activity.getString(R.string.remote_prop_name) to RemotePath.name(path)
+        rows += activity.getString(R.string.remote_prop_path) to RemotePath.davPath(path)
         if (medium != null) {
-            rows += "Size" to Formatter.formatFileSize(activity, medium.size)
-            rows += "Date taken" to fmt.format(Date(medium.taken)) + " (" + sourceLabel(meta) + ")"
-            rows += "Modified on server" to fmt.format(Date(medium.modified))
+            rows += activity.getString(R.string.remote_prop_size) to Formatter.formatFileSize(activity, medium.size)
+            rows += activity.getString(R.string.remote_prop_taken) to fmt.format(Date(medium.taken)) + " (" + sourceLabel(activity, meta) + ")"
+            rows += activity.getString(R.string.remote_prop_modified) to fmt.format(Date(medium.modified))
         }
 
         var gps: Pair<Double, Double>? = meta?.let { m ->
@@ -88,16 +89,16 @@ object RemoteProperties {
                 fun tag(label: String, name: String) = exif.getAttribute(name)?.takeIf { it.isNotBlank() }?.let { rows += label to it }
                 val camera = listOfNotNull(exif.getAttribute(ExifInterface.TAG_MAKE), exif.getAttribute(ExifInterface.TAG_MODEL))
                     .joinToString(" ")
-                if (camera.isNotBlank()) rows += "Camera" to camera
+                if (camera.isNotBlank()) rows += activity.getString(R.string.remote_prop_camera) to camera
                 val w = exif.getAttribute(ExifInterface.TAG_IMAGE_WIDTH) ?: exif.getAttribute(ExifInterface.TAG_PIXEL_X_DIMENSION)
                 val h = exif.getAttribute(ExifInterface.TAG_IMAGE_LENGTH) ?: exif.getAttribute(ExifInterface.TAG_PIXEL_Y_DIMENSION)
-                if (w != null && h != null) rows += "Resolution" to "$w x $h"
-                tag("Exposure", ExifInterface.TAG_EXPOSURE_TIME)
-                tag("Aperture", ExifInterface.TAG_F_NUMBER)
+                if (w != null && h != null) rows += activity.getString(R.string.remote_prop_resolution) to "$w x $h"
+                tag(activity.getString(R.string.remote_prop_exposure), ExifInterface.TAG_EXPOSURE_TIME)
+                tag(activity.getString(R.string.remote_prop_aperture), ExifInterface.TAG_F_NUMBER)
                 tag("ISO", ExifInterface.TAG_PHOTOGRAPHIC_SENSITIVITY)
-                tag("Focal length", ExifInterface.TAG_FOCAL_LENGTH)
-                tag("Software", ExifInterface.TAG_SOFTWARE)
-                tag("EXIF date", ExifInterface.TAG_DATETIME_ORIGINAL)
+                tag(activity.getString(R.string.remote_prop_focal), ExifInterface.TAG_FOCAL_LENGTH)
+                tag(activity.getString(R.string.remote_prop_software), ExifInterface.TAG_SOFTWARE)
+                tag(activity.getString(R.string.remote_prop_exif_date), ExifInterface.TAG_DATETIME_ORIGINAL)
                 exif.latLong?.let { gps = it[0] to it[1] }
             }
         }
@@ -105,12 +106,12 @@ object RemoteProperties {
         return Info(rows, gps)
     }
 
-    private fun sourceLabel(meta: RemoteMeta?): String = when {
-        meta == null || !meta.exifChecked -> "not read yet, server date"
-        meta.dateSource == SOURCE_EXIF -> "EXIF"
-        meta.dateSource == SOURCE_NAME -> "from file name"
-        meta.dateSource == SOURCE_CREATION -> "server creation date"
-        else -> "server modification date, no other date found"
+    private fun sourceLabel(activity: Activity, meta: RemoteMeta?): String = when {
+        meta == null || !meta.exifChecked -> activity.getString(R.string.remote_src_unread)
+        meta.dateSource == SOURCE_EXIF -> activity.getString(R.string.remote_src_exif)
+        meta.dateSource == SOURCE_NAME -> activity.getString(R.string.remote_src_name)
+        meta.dateSource == SOURCE_CREATION -> activity.getString(R.string.remote_src_creation)
+        else -> activity.getString(R.string.remote_src_modified)
     }
 
     private fun display(activity: Activity, info: Info) {
@@ -124,23 +125,23 @@ object RemoteProperties {
             col.addView(TextView(activity).apply { text = value; textSize = 15f; setTextIsSelectable(true); setPadding(0, 0, 0, pad / 2) })
         }
         val builder = AlertDialog.Builder(activity)
-            .setTitle("Properties")
+            .setTitle(R.string.remote_properties_title)
             .setView(ScrollView(activity).apply { addView(col) })
             .setPositiveButton(android.R.string.ok, null)
-        info.gps?.let { gps -> builder.setNeutralButton("Open map") { _, _ -> openMap(activity, gps) } }
+        info.gps?.let { gps -> builder.setNeutralButton(R.string.remote_open_map) { _, _ -> openMap(activity, gps) } }
         builder.show()
     }
 
     private fun openMap(activity: Activity, gps: Pair<Double, Double>?) {
         if (gps == null) {
-            Toast.makeText(activity, "This file has no GPS location", Toast.LENGTH_SHORT).show()
+            Toast.makeText(activity, activity.getString(R.string.remote_no_gps), Toast.LENGTH_SHORT).show()
             return
         }
         val uri = Uri.parse("geo:${gps.first},${gps.second}?q=${gps.first},${gps.second}")
         try {
             activity.startActivity(Intent(Intent.ACTION_VIEW, uri))
         } catch (e: ActivityNotFoundException) {
-            Toast.makeText(activity, "No map app installed", Toast.LENGTH_SHORT).show()
+            Toast.makeText(activity, activity.getString(R.string.remote_no_map_app), Toast.LENGTH_SHORT).show()
         }
     }
 }

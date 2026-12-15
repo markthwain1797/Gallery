@@ -37,6 +37,7 @@ okhttp = "5.3.2"
 okio = "3.17.0"
 picasso = "2.71828"
 subsamplingScaleImageView = "d705c3c4ad"
+junit = "4.13.2"
 #build
 app-build-compileSDKVersion = "36"
 app-build-targetSDK = "36"
@@ -71,6 +72,7 @@ androidsvg-aar = { module = "com.caverock:androidsvg-aar", version.ref = "androi
 gestureviews = { module = "org.fossify:gestureviews", version.ref = "gestureviews" }
 androidphotofilters = { module = "com.github.naveensingh:androidphotofilters", version.ref = "androidphotofilters" }
 okhttp = { module = "com.squareup.okhttp3:okhttp", version.ref = "okhttp" }
+junit = { module = "junit:junit", version.ref = "junit" }
 okio = { module = "com.squareup.okio:okio", version.ref = "okio" }
 sanselan = { module = "org.apache.sanselan:sanselan", version.ref = "sanselan" }
 apng = { module = "com.github.penfeizhou.android.animation:apng", version.ref = "animationAndroid" }

@@ -304,7 +304,7 @@ class MainActivity : SimpleActivity(), DirectoryOperationsListener {
         RemoteSyncJobService.ensureScheduled(applicationContext)
         RemoteSync.syncAllAsync(
             applicationContext,
-            onError = { msg -> runOnUiThread { toast("Remote sync failed: $msg") } },
+            onError = { msg -> runOnUiThread { toast(getString(R.string.remote_sync_failed, msg)) } },
             onChanged = { runOnUiThread { refreshItems() } },
         )
 

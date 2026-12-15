@@ -1,5 +1,6 @@
 package org.fossify.gallery.remote
 
+import org.fossify.gallery.R
 import android.app.Activity
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -77,12 +78,12 @@ object RemoteLog {
         }
         val scroll = android.widget.ScrollView(activity).apply { addView(text) }
         AlertDialog.Builder(activity)
-            .setTitle("Remote diagnostics")
+            .setTitle(R.string.remote_diagnostics)
             .setView(scroll)
-            .setPositiveButton("Copy") { _, _ ->
+            .setPositiveButton(android.R.string.copy) { _, _ ->
                 val cm = activity.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                 cm.setPrimaryClip(ClipData.newPlainText("remote diagnostics", dump(status)))
-                Toast.makeText(activity, "Copied", Toast.LENGTH_SHORT).show()
+                Toast.makeText(activity, activity.getString(R.string.remote_copied), Toast.LENGTH_SHORT).show()
             }
             .setNegativeButton(android.R.string.cancel, null)
             .show()

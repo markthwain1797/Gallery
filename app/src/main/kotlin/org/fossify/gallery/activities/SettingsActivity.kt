@@ -932,7 +932,7 @@ class SettingsActivity : SimpleActivity() {
         binding.settingsRemoteUploadFoldersHolder.setOnClickListener {
             RemoteSettingsUi.promptText(
                 this, getString(R.string.remote_upload_folders), config.remoteUploadFolders,
-                "Comma separated, e.g. DCIM,Pictures"
+                getString(R.string.remote_upload_folders_hint)
             ) {
                 config.remoteUploadFolders = it
                 binding.settingsRemoteUploadFolders.text = it
@@ -943,7 +943,7 @@ class SettingsActivity : SimpleActivity() {
         binding.settingsRemoteUploadTargetHolder.setOnClickListener {
             RemoteSettingsUi.promptText(
                 this, getString(R.string.remote_upload_target), config.remoteUploadTarget,
-                "Empty = first folder of the account + /_Upload"
+                getString(R.string.remote_upload_target_hint)
             ) {
                 config.remoteUploadTarget = it
                 binding.settingsRemoteUploadTarget.text = remoteUploadTargetText()
@@ -952,7 +952,7 @@ class SettingsActivity : SimpleActivity() {
 
         binding.settingsRemoteDedup.text = remoteDedupText()
         binding.settingsRemoteDedupHolder.setOnClickListener {
-            val labels = arrayOf("Off", "Same name and size", "Same name")
+            val labels = arrayOf(getString(R.string.remote_dedup_off), getString(R.string.remote_dedup_name_size), getString(R.string.remote_dedup_name))
             val values = intArrayOf(REMOTE_DEDUP_OFF, REMOTE_DEDUP_NAME_SIZE, REMOTE_DEDUP_NAME)
             androidx.appcompat.app.AlertDialog.Builder(this)
                 .setTitle(R.string.remote_dedup)
@@ -965,10 +965,10 @@ class SettingsActivity : SimpleActivity() {
         }
 
         binding.settingsRemoteSyncNowHolder.setOnClickListener {
-            toast("Syncing...")
+            toast(R.string.remote_syncing)
             RemoteSync.syncAllAsync(
                 applicationContext, force = true,
-                onError = { msg -> runOnUiThread { toast("Sync failed: $msg") } },
+                onError = { msg -> runOnUiThread { toast(getString(R.string.remote_sync_failed, msg)) } },
             )
         }
 
@@ -983,12 +983,12 @@ class SettingsActivity : SimpleActivity() {
     }
 
     private fun remoteUploadTargetText(): String =
-        config.remoteUploadTarget.ifEmpty { "Default: first folder of the account + /_Upload" }
+        config.remoteUploadTarget.ifEmpty { getString(R.string.remote_upload_target_default) }
 
     private fun remoteDedupText(): String = when (config.remoteDedupMode) {
-        REMOTE_DEDUP_OFF -> "Off"
-        REMOTE_DEDUP_NAME -> "Same name"
-        else -> "Same name and size"
+        REMOTE_DEDUP_OFF -> getString(R.string.remote_dedup_off)
+        REMOTE_DEDUP_NAME -> getString(R.string.remote_dedup_name)
+        else -> getString(R.string.remote_dedup_name_size)
     }
 
     private fun setupExportSettings() {
@@ -1240,7 +1240,7 @@ class SettingsActivity : SimpleActivity() {
                         0
                     }
                     if (missingPasswords > 0) {
-                        runOnUiThread { toast("Remote account imported: please enter its password in the remote settings") }
+                        runOnUiThread { toast(R.string.remote_account_imported) }
                     }
                 }
                 REMOTE_AUTO_UPLOAD -> config.remoteAutoUpload = value.toBoolean()

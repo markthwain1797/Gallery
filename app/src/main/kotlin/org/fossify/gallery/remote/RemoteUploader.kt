@@ -1,5 +1,6 @@
 package org.fossify.gallery.remote
 
+import org.fossify.gallery.R
 import android.content.Context
 import android.net.ConnectivityManager
 import android.os.Environment
@@ -38,7 +39,7 @@ class RemoteUploader(
         var uploaded = 0
         var failed = 0
         candidates.forEachIndexed { i, file ->
-            progress("Uploading ${i + 1} of ${candidates.size}")
+            progress(context.getString(R.string.remote_sync_uploading, i + 1, candidates.size))
             try {
                 upload(file, targetDav)
                 uploaded++

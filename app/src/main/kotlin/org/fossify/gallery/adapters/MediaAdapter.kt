@@ -1,5 +1,7 @@
 package org.fossify.gallery.adapters
 
+import org.fossify.gallery.remote.RemoteExifEdit
+import org.fossify.gallery.remote.RemoteMove
 import org.fossify.gallery.remote.RemoteProperties
 import org.fossify.gallery.remote.RemotePath
 import android.content.Intent
@@ -200,6 +202,7 @@ class MediaAdapter(
             findItem(R.id.cab_confirm_selection).isVisible = isAGetIntent && allowMultiplePicks && selectedKeys.isNotEmpty()
             findItem(R.id.cab_restore_recycle_bin_files).isVisible = selectedPaths.all { it.startsWith(activity.recycleBinPath) }
             findItem(R.id.cab_create_shortcut).isVisible = isOneItemSelected
+            findItem(R.id.cab_edit_exif).isVisible = isOneItemSelected && RemoteExifEdit.supports(selectedPaths.first())
 
             checkHideBtnVisibility(this, selectedItems)
             checkFavoriteBtnVisibility(this, selectedItems)
@@ -231,6 +234,7 @@ class MediaAdapter(
             R.id.cab_select_all -> selectAll()
             R.id.cab_open_with -> openPath()
             R.id.cab_fix_date_taken -> fixDateTaken()
+            R.id.cab_edit_exif -> RemoteExifEdit.edit(activity, getFirstSelectedItemPath() ?: return) { listener?.refreshItems() }
             R.id.cab_set_as -> setAs()
             R.id.cab_resize -> resize()
             R.id.cab_delete -> checkDeleteConfirmation()
@@ -468,6 +472,19 @@ class MediaAdapter(
 
     private fun copyMoveTo(isCopyOperation: Boolean) {
         val paths = getSelectedPaths()
+
+        when (RemoteMove.classify(activity, paths)) {
+            null -> return
+            true -> {
+                if (isCopyOperation) {
+                    activity.toast(R.string.remote_copy_unsupported)
+                } else {
+                    RemoteMove.start(activity, paths) { listener?.refreshItems() }
+                }
+                return
+            }
+            false -> Unit
+        }
 
         val recycleBinPath = activity.recycleBinPath
         val fileDirItems = paths.asSequence().filter { isCopyOperation || !it.startsWith(recycleBinPath) }.map {

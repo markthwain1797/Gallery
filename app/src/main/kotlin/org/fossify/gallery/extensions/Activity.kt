@@ -116,7 +116,7 @@ fun Activity.openEditor(path: String, forceChooser: Boolean = false) {
             openEditorLocal(path, forceChooser)
             return@findAsync
         }
-        RemoteTwins.askScope(this, "Edit: this photo also exists on the server") { scope ->
+        RemoteTwins.askScope(this, getString(R.string.remote_scope_edit)) { scope ->
             when (scope) {
                 null -> Unit
                 RemoteTwins.Scope.LOCAL -> openEditorLocal(path, forceChooser)

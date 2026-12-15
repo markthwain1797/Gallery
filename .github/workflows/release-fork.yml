@@ -5,7 +5,7 @@
 # Secrets: RELEASE_KEYSTORE_BASE64, RELEASE_STORE_PASSWORD, RELEASE_KEY_ALIAS, RELEASE_KEY_PASSWORD
 # Tag: v<upstream version>-remote.<n>, for example v1.14.3-remote.2
 # Version code: upstream VERSION_CODE * 100 + n, so it keeps rising when upstream bumps its own number.
-name: Release
+name: Release fork APKs
 
 on:
     workflow_dispatch:
@@ -60,7 +60,7 @@ jobs:
                   export SIGNING_STORE_PASSWORD="${{ secrets.RELEASE_STORE_PASSWORD }}"
                   export SIGNING_KEY_ALIAS="${{ secrets.RELEASE_KEY_ALIAS }}"
                   export SIGNING_KEY_PASSWORD="${{ secrets.RELEASE_KEY_PASSWORD }}"
-                  ./gradlew assembleFossRelease -PABI_SPLITS=true -PVERSION_CODE=${{ steps.ver.outputs.code }} --stacktrace
+                  ./gradlew testFossDebugUnitTest assembleFossRelease -PABI_SPLITS=true -PVERSION_CODE=${{ steps.ver.outputs.code }} --stacktrace
 
             - name: Verify signatures
               if: steps.ver.outputs.skip == 'false'

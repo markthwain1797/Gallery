@@ -1,5 +1,6 @@
 package org.fossify.gallery.remote
 
+import org.fossify.gallery.R
 import android.app.Activity
 import android.text.InputType
 import android.widget.EditText
@@ -28,18 +29,18 @@ class RemoteAccountDialog(private val activity: Activity, private val onChanged:
                 layout.addView(it)
             }
 
-        val id = field("Name (e.g. home)", existing?.id ?: "home")
-        val url = field("WebDAV URL, e.g. https://host/dav/storage/share", existing?.baseUrl, InputType.TYPE_TEXT_VARIATION_URI)
-        val user = field("Username", existing?.username)
-        val pass = field("Password", existing?.password, InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD)
-        val roots = field("Folders to show, comma separated (e.g. /Fotos)", existing?.roots?.joinToString(", ") ?: "/")
+        val id = field(activity.getString(R.string.remote_account_name_hint), existing?.id ?: "home")
+        val url = field(activity.getString(R.string.remote_account_url_hint), existing?.baseUrl, InputType.TYPE_TEXT_VARIATION_URI)
+        val user = field(activity.getString(R.string.remote_account_user_hint), existing?.username)
+        val pass = field(activity.getString(R.string.remote_account_password_hint), existing?.password, InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD)
+        val roots = field(activity.getString(R.string.remote_account_folders_hint), existing?.roots?.joinToString(", ") ?: "/")
 
         val builder = AlertDialog.Builder(activity)
-            .setTitle("Remote account (WebDAV)")
+            .setTitle(R.string.remote_account_title)
             .setView(layout)
-            .setPositiveButton("Save & sync", null)
+            .setPositiveButton(R.string.remote_account_save, null)
             .setNegativeButton(android.R.string.cancel, null)
-        if (existing != null) builder.setNeutralButton("Remove") { _, _ -> remove(existing) }
+        if (existing != null) builder.setNeutralButton(R.string.remote_account_remove) { _, _ -> remove(existing) }
 
         val dialog = builder.create()
         dialog.setOnShowListener {
@@ -48,9 +49,9 @@ class RemoteAccountDialog(private val activity: Activity, private val onChanged:
                 val base = url.text.toString().trim()
                 val folders = roots.text.toString().split(',').map { it.trim() }.filter { it.isNotEmpty() }
                 when {
-                    accountId.isEmpty() || '/' in accountId -> toast("Name must not be empty or contain '/'")
-                    !base.startsWith("http://") && !base.startsWith("https://") -> toast("URL must start with http(s)://")
-                    folders.isEmpty() -> toast("Enter at least one folder")
+                    accountId.isEmpty() || '/' in accountId -> toast(activity.getString(R.string.remote_account_err_name))
+                    !base.startsWith("http://") && !base.startsWith("https://") -> toast(activity.getString(R.string.remote_account_err_url))
+                    folders.isEmpty() -> toast(activity.getString(R.string.remote_account_err_folders))
                     else -> {
                         if (existing != null && existing.id != accountId) clear(existing)
                         store.save(RemoteAccount(accountId, base, user.text.toString().trim(), pass.text.toString(), folders))
@@ -65,10 +66,10 @@ class RemoteAccountDialog(private val activity: Activity, private val onChanged:
     }
 
     private fun startSync() {
-        toast("Syncing...")
+        toast(activity.getString(R.string.remote_syncing))
         RemoteSync.syncAllAsync(
             activity, force = true,
-            onError = { msg -> activity.runOnUiThread { Toast.makeText(activity, "Sync failed: $msg", Toast.LENGTH_LONG).show() } },
+            onError = { msg -> activity.runOnUiThread { Toast.makeText(activity, activity.getString(R.string.remote_sync_failed, msg), Toast.LENGTH_LONG).show() } },
             onChanged = { activity.runOnUiThread(onChanged) },
         )
     }

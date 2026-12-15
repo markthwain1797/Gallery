@@ -1,5 +1,6 @@
 package org.fossify.gallery.remote
 
+import org.fossify.gallery.R
 import android.content.Context
 import androidx.exifinterface.media.ExifInterface
 import android.media.MediaMetadataRetriever
@@ -178,7 +179,7 @@ class RemoteIndexer(private val context: Context, private val account: RemoteAcc
             }
         }
         if (metered) meteredBudget -= todo.size
-        RemoteSyncService.progress(context, "Reading photo dates: ${metaDao.countUnchecked()} files left")
+        RemoteSyncService.progress(context, context.getString(R.string.remote_sync_reading_dates, metaDao.countUnchecked()))
         todo.map { RemotePath.parent(it.path) }.distinct().forEach(::refreshDirectory)
         return todo.size
     }

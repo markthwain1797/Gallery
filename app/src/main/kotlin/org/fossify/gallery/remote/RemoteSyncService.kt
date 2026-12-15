@@ -1,5 +1,6 @@
 package org.fossify.gallery.remote
 
+import org.fossify.gallery.R
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -23,9 +24,9 @@ class RemoteSyncService : Service() {
         super.onCreate()
         val nm = getSystemService(NotificationManager::class.java)
         nm.createNotificationChannel(
-            NotificationChannel(CHANNEL, "Remote photo sync", NotificationManager.IMPORTANCE_LOW)
+            NotificationChannel(CHANNEL, getString(R.string.remote_sync_channel), NotificationManager.IMPORTANCE_LOW)
         )
-        ServiceCompat.startForeground(this, ID, notification(this, "Starting..."), ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
+        ServiceCompat.startForeground(this, ID, notification(this, getString(R.string.remote_sync_starting)), ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
         wakeLock = (getSystemService(POWER_SERVICE) as PowerManager)
             .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "gallery:remote-sync")
             .apply { acquire(WAKE_LOCK_MS) }
@@ -54,7 +55,7 @@ class RemoteSyncService : Service() {
         private fun notification(context: Context, text: String): Notification =
             NotificationCompat.Builder(context, CHANNEL)
                 .setSmallIcon(android.R.drawable.stat_notify_sync)
-                .setContentTitle("Remote photos")
+                .setContentTitle(context.getString(R.string.remote_sync_title))
                 .setContentText(text)
                 .setOngoing(true)
                 .setOnlyAlertOnce(true)

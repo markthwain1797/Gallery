@@ -53,6 +53,8 @@ jobs:
                       echo "DEBUG_KEY_ALIAS=$alias"
                       echo "EXPECTED_CERT_SHA256=$expected"
                   } >> "$GITHUB_ENV"
+            - name: Unit tests
+              run: ./gradlew testFossDebugUnitTest --stacktrace
             - name: Build
               # every build gets a higher versionCode (the project's fixed 50 would make all builds look identical)
               run: ./gradlew assembleFossDebug --stacktrace --refresh-dependencies -PVERSION_CODE=$((1000 + GITHUB_RUN_NUMBER))

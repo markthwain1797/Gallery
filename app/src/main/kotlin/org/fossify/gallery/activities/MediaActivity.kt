@@ -1050,7 +1050,7 @@ class MediaActivity : SimpleActivity(), MediaOperationsListener {
                 return@findAsync
             }
             val count = twins.size
-            val title = if (count == 1) "Delete: this file also exists on the server" else "Delete: $count of these files also exist on the server"
+            val title = if (count == 1) getString(R.string.remote_scope_delete) else getString(R.string.remote_scope_delete_many, count)
             RemoteTwins.askScope(this, title) { scope ->
                 val twinPaths = twins.values.flatten().distinct()
                 when (scope) {
@@ -1110,7 +1110,7 @@ class MediaActivity : SimpleActivity(), MediaOperationsListener {
     }
 
     private fun deleteRemoteItems(paths: List<String>) {
-        toast("Deleting ${paths.size} remote file(s)...")
+        toast(getString(R.string.remote_deleting, paths.size))
         ensureBackgroundThread {
             val ops = RemoteFileOps(this)
             var failed = 0
@@ -1123,7 +1123,7 @@ class MediaActivity : SimpleActivity(), MediaOperationsListener {
                 }
             }
             runOnUiThread {
-                if (failed > 0) toast("Could not delete $failed file(s) on the server, see Remote diagnostics")
+                if (failed > 0) toast(getString(R.string.remote_delete_failed, failed))
                 getMedia()
             }
         }

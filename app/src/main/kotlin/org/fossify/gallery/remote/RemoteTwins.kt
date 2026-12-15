@@ -1,5 +1,6 @@
 package org.fossify.gallery.remote
 
+import org.fossify.gallery.R
 import android.app.Activity
 import android.content.Context
 import androidx.appcompat.app.AlertDialog
@@ -48,7 +49,12 @@ object RemoteTwins {
     }
 
     fun askScope(activity: Activity, title: String, onChoice: (Scope?) -> Unit) {
-        val labels = arrayOf("This device only", "Server only", "Both", "Cancel")
+        val labels = arrayOf(
+            activity.getString(R.string.remote_scope_device),
+            activity.getString(R.string.remote_scope_server),
+            activity.getString(R.string.remote_scope_both),
+            activity.getString(android.R.string.cancel),
+        )
         AlertDialog.Builder(activity)
             .setTitle(title)
             .setItems(labels) { _, which ->

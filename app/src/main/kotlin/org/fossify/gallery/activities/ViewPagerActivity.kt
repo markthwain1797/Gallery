@@ -4,7 +4,9 @@ import org.fossify.gallery.remote.RemoteTwins
 import org.fossify.gallery.remote.RemoteEdit
 import org.fossify.gallery.remote.RemoteProperties
 import org.fossify.gallery.remote.RemoteLog
+import org.fossify.gallery.remote.RemoteExifEdit
 import org.fossify.gallery.remote.RemoteFileOps
+import org.fossify.gallery.remote.RemoteMove
 import org.fossify.gallery.remote.RemotePath
 import android.animation.Animator
 import android.animation.ValueAnimator
@@ -297,6 +299,7 @@ class ViewPagerActivity : BaseViewerActivity(), ViewPager.OnPageChangeListener, 
                 findItem(R.id.menu_show_on_map).isVisible = visibleBottomActions and BOTTOM_ACTION_SHOW_ON_MAP == 0
                 findItem(R.id.menu_slideshow).isVisible = visibleBottomActions and BOTTOM_ACTION_SLIDESHOW == 0
                 findItem(R.id.menu_properties).isVisible = visibleBottomActions and BOTTOM_ACTION_PROPERTIES == 0
+                findItem(R.id.menu_edit_exif).isVisible = RemoteExifEdit.supports(currentMedium.path)
                 findItem(R.id.menu_delete).isVisible = visibleBottomActions and BOTTOM_ACTION_DELETE == 0
                 findItem(R.id.menu_share).isVisible = visibleBottomActions and BOTTOM_ACTION_SHARE == 0
                 findItem(R.id.menu_edit).isVisible = visibleBottomActions and BOTTOM_ACTION_EDIT == 0 && !currentMedium.isSVG()
@@ -366,6 +369,7 @@ class ViewPagerActivity : BaseViewerActivity(), ViewPager.OnPageChangeListener, 
                 R.id.menu_print -> printFile()
                 R.id.menu_edit -> openEditor(getCurrentPath())
                 R.id.menu_properties -> showProperties()
+                R.id.menu_edit_exif -> RemoteExifEdit.edit(this, getCurrentPath()) { refreshViewPager() }
                 R.id.menu_show_on_map -> {
                     val current = getCurrentPath()
                     if (RemotePath.isRemote(current)) RemoteProperties.showOnMap(this, current) else showFileOnMap(current)
@@ -789,6 +793,10 @@ class ViewPagerActivity : BaseViewerActivity(), ViewPager.OnPageChangeListener, 
 
     private fun copyMoveTo(isCopyOperation: Boolean) {
         val currPath = getCurrentPath()
+        if (RemotePath.isRemote(currPath)) {
+            if (isCopyOperation) toast(R.string.remote_copy_unsupported) else RemoteMove.start(this, listOf(currPath)) { refreshViewPager() }
+            return
+        }
         if (!isCopyOperation && currPath.startsWith(recycleBinPath)) {
             toast(org.fossify.commons.R.string.moving_recycle_bin_items_disabled, Toast.LENGTH_LONG)
             return
@@ -886,7 +894,7 @@ class ViewPagerActivity : BaseViewerActivity(), ViewPager.OnPageChangeListener, 
                 saveImageAsLocal(currPath, null)
                 return@findAsync
             }
-            RemoteTwins.askScope(this, "Save rotation: this photo also exists on the server") { scope ->
+            RemoteTwins.askScope(this, getString(R.string.remote_scope_rotate)) { scope ->
                 when (scope) {
                     null -> Unit
                     RemoteTwins.Scope.LOCAL -> saveImageAsLocal(currPath, null)
@@ -1276,7 +1284,7 @@ class ViewPagerActivity : BaseViewerActivity(), ViewPager.OnPageChangeListener, 
                 deleteConfirmedLocal(skipRecycleBin)
                 return@findAsync
             }
-            RemoteTwins.askScope(this, "Delete: this file also exists on the server") { scope ->
+            RemoteTwins.askScope(this, getString(R.string.remote_scope_delete)) { scope ->
                 when (scope) {
                     null -> Unit
                     RemoteTwins.Scope.LOCAL -> deleteConfirmedLocal(skipRecycleBin)
@@ -1303,7 +1311,7 @@ class ViewPagerActivity : BaseViewerActivity(), ViewPager.OnPageChangeListener, 
                 }
             }
             runOnUiThread {
-                toast(if (failed == 0) "Server copy deleted" else "Could not delete $failed server file(s), see Remote diagnostics")
+                toast(if (failed == 0) getString(R.string.remote_server_copy_deleted) else getString(R.string.remote_delete_failed, failed))
             }
         }
     }
@@ -1374,7 +1382,7 @@ class ViewPagerActivity : BaseViewerActivity(), ViewPager.OnPageChangeListener, 
                 RemoteLog.e("delete $path", e)
                 runOnUiThread {
                     mIgnoredPaths.remove(path)
-                    toast("Could not delete on the server: ${e.message}")
+                    toast(getString(R.string.remote_delete_failed_msg, e.message))
                 }
             }
         }

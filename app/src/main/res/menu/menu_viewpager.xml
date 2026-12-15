@@ -46,6 +46,10 @@
         android:title="@string/rename"
         app:showAsAction="never" />
     <item
+        android:id="@+id/menu_edit_exif"
+        android:title="@string/remote_exif_edit"
+        app:showAsAction="never" />
+    <item
         android:id="@+id/menu_hide"
         android:icon="@drawable/ic_hide_vector"
         android:title="@string/hide"

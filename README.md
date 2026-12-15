@@ -25,6 +25,8 @@ This fork is not on Google Play or F-Droid. Releases are on the [Releases page](
 - Crop, rotate, draw and filters on remote images. Saving always asks whether to replace the original or save a copy next to it.
 - Replacing is safe: the ETag is checked, the upload goes to a temporary name and is moved into place. If the file changed on the server in the meantime, nothing is overwritten.
 - Rotation from the viewer can be stored on the server (JPEGs losslessly via the EXIF orientation tag).
+- Edit EXIF on the server: date taken and GPS location of JPEGs (or remove the GPS location), without re-encoding the pixels.
+- Move files to another folder of the same server (server-side move, no data transfer) from the grid and from the viewer.
 - Delete on the server (permanent, no recycle bin).
 - When a local photo has a server copy, deleting or editing asks: this device, the server, or both.
 
@@ -35,21 +37,23 @@ This fork is not on Google Play or F-Droid. Releases are on the [Releases page](
 - Remote account setup and "Sync now" in the settings; passwords are encrypted with the Android Keystore and left out of the settings export.
 - "Remote diagnostics" shows recent errors and examples of files without a date, so problems can be read on the phone.
 
-## Not (yet) available
-- Moving files between remote folders and editing EXIF fields of remote files exist as code but have no entry in the UI yet.
+## Limits
+- Copying server files is not supported, only moving; moving between two different servers is not supported either.
+- EXIF editing is limited to JPEG.
+- The server needs HTTPS with a certificate that Android trusts out of the box (system certificate store); plain `http://` and certificates from a private CA are blocked by Android's default network policy for apps like this one.
 - No map view of all remote photos, no face grouping.
-- The account dialog is plain and English only.
+- Translations: English and German. Other languages fall back to English.
 
 ## Setup
-1. Install the APK from Releases (the fork has the same package name as upstream; uninstall the original first, or use the debug build, which has a `.debug` suffix).
+1. Install the APK from Releases. The release build has its own package name (`org.fossify.gallery.remote`), so it installs next to the original Fossify Gallery; accounts and settings are not shared between the two.
 2. Settings → Remote (WebDAV) → add an account: name, endpoint URL (`https://host/dav`), user, password and the root folders to show.
 3. Open the app; the first sync lists folders quickly, dates and GPS follow in the background.
 
 ## Building
 ```
-./gradlew assembleFossDebug
+./gradlew testFossDebugUnitTest assembleFossDebug
 ```
-Release builds are signed in CI, see `.github/workflows/release-fork.yml`.
+Release builds are signed in CI, see `.github/workflows/release-fork.yml`. The unit tests cover the pure logic (remote paths, date and album names, EXIF input parsing) in `app/src/test`.
 
 ## Keeping up with upstream
 The remote code lives mostly in `app/src/main/kotlin/org/fossify/gallery/remote/`, the changes to upstream files are small, so

@@ -1,5 +1,6 @@
 package org.fossify.gallery.remote
 
+import org.fossify.gallery.R
 import android.app.Activity
 import android.content.Intent
 import android.graphics.Bitmap
@@ -21,10 +22,10 @@ object RemoteEdit {
     fun open(activity: Activity, path: String) {
         val ext = path.substringAfterLast('.', "").lowercase()
         if (ext !in EDITABLE) {
-            Toast.makeText(activity, "Editing .$ext files on the server is not supported", Toast.LENGTH_LONG).show()
+            Toast.makeText(activity, activity.getString(R.string.remote_edit_unsupported, ext), Toast.LENGTH_LONG).show()
             return
         }
-        Toast.makeText(activity, "Downloading...", Toast.LENGTH_SHORT).show()
+        Toast.makeText(activity, activity.getString(R.string.remote_downloading), Toast.LENGTH_SHORT).show()
         Thread {
             try {
                 val original = RemoteFileOps(activity).materialize(path) ?: error("Download failed")
@@ -44,7 +45,7 @@ object RemoteEdit {
             } catch (e: Exception) {
                 RemoteLog.e("edit $path", e)
                 activity.runOnUiThread {
-                    Toast.makeText(activity, "Cannot edit: ${e.message}", Toast.LENGTH_LONG).show()
+                    Toast.makeText(activity, activity.getString(R.string.remote_cannot_edit, e.message), Toast.LENGTH_LONG).show()
                 }
             }
         }.start()
@@ -52,11 +53,11 @@ object RemoteEdit {
 
     fun pushLocalFileToTwin(activity: Activity, saved: File, twin: String, onDone: () -> Unit) {
         askTarget(activity, twin, onCancel = onDone) { newName ->
-            Toast.makeText(activity, "Updating the server copy...", Toast.LENGTH_SHORT).show()
+            Toast.makeText(activity, activity.getString(R.string.remote_updating_twin), Toast.LENGTH_SHORT).show()
             Thread {
                 val error = commit(activity, twin, saved, newName, deleteWhenDone = false) // never delete the local file
                 activity.runOnUiThread {
-                    Toast.makeText(activity, error ?: "Server copy updated", Toast.LENGTH_LONG).show()
+                    Toast.makeText(activity, error ?: activity.getString(R.string.remote_twin_updated), Toast.LENGTH_LONG).show()
                     onDone()
                 }
             }.start()
@@ -66,13 +67,13 @@ object RemoteEdit {
     fun saveRotated(activity: Activity, path: String, degrees: Int, onDone: (Boolean) -> Unit) {
         val ext = path.substringAfterLast('.', "").lowercase()
         if (ext !in EDITABLE) {
-            Toast.makeText(activity, "Saving a rotation of .$ext files on the server is not supported", Toast.LENGTH_LONG).show()
+            Toast.makeText(activity, activity.getString(R.string.remote_rotate_unsupported, ext), Toast.LENGTH_LONG).show()
             return
         }
         val turn = ((degrees % 360) + 360) % 360
         if (turn == 0) return
         askTarget(activity, path) { newName ->
-            Toast.makeText(activity, "Saving...", Toast.LENGTH_SHORT).show()
+            Toast.makeText(activity, activity.getString(R.string.remote_saving), Toast.LENGTH_SHORT).show()
             Thread {
                 var error: String? = null
                 try {
@@ -84,10 +85,10 @@ object RemoteEdit {
                     error = commit(activity, path, work, newName)
                 } catch (e: Exception) {
                     RemoteLog.e("rotate $path", e)
-                    error = "Rotating failed: ${e.message}"
+                    error = activity.getString(R.string.remote_rotate_failed, e.message)
                 }
                 activity.runOnUiThread {
-                    Toast.makeText(activity, error ?: if (newName == null) "Saved on the server" else "Saved as $newName", Toast.LENGTH_LONG).show()
+                    Toast.makeText(activity, error ?: if (newName == null) activity.getString(R.string.remote_saved_server) else activity.getString(R.string.remote_saved_as, newName), Toast.LENGTH_LONG).show()
                     onDone(error == null)
                 }
             }.start()
@@ -123,10 +124,10 @@ object RemoteEdit {
         onChoice: (newName: String?) -> Unit,
     ) {
         AlertDialog.Builder(activity)
-            .setTitle("Save edited image")
-            .setMessage("${RemotePath.name(remotePath)}\n\nReplace the original on the server, or keep it and save a copy next to it?")
-            .setPositiveButton("Overwrite original") { _, _ -> onChoice(null) }
-            .setNeutralButton("Save as copy...") { _, _ -> askName(activity, remotePath, onChoice) }
+            .setTitle(R.string.remote_save_title)
+            .setMessage(activity.getString(R.string.remote_save_message, RemotePath.name(remotePath)))
+            .setPositiveButton(R.string.remote_save_overwrite) { _, _ -> onChoice(null) }
+            .setNeutralButton(R.string.remote_save_copy) { _, _ -> askName(activity, remotePath, onChoice) }
             .setNegativeButton(android.R.string.cancel) { _, _ -> onCancel() }
             .setOnCancelListener { onCancel() }
             .show()
@@ -135,10 +136,10 @@ object RemoteEdit {
     private fun askName(activity: Activity, remotePath: String, onChoice: (String?) -> Unit) {
         val ext = remotePath.substringAfterLast('.', "")
         val base = RemotePath.name(remotePath).substringBeforeLast('.')
-        RemoteSettingsUi.promptText(activity, "File name for the copy", "${base}_edited.$ext", "File name") { typed ->
+        RemoteSettingsUi.promptText(activity, activity.getString(R.string.remote_copy_name_title), "${base}_edited.$ext", activity.getString(R.string.remote_copy_name_hint)) { typed ->
             val name = typed.trim().let { if (it.endsWith(".$ext", ignoreCase = true)) it else "$it.$ext" }
             if (name.isBlank() || '/' in name || name.startsWith(".")) {
-                Toast.makeText(activity, "Invalid file name", Toast.LENGTH_SHORT).show()
+                Toast.makeText(activity, activity.getString(R.string.remote_invalid_name), Toast.LENGTH_SHORT).show()
                 askName(activity, remotePath, onChoice)
                 return@promptText
             }
@@ -151,7 +152,7 @@ object RemoteEdit {
                 }
                 activity.runOnUiThread {
                     if (exists) {
-                        Toast.makeText(activity, "\"$name\" already exists in that folder", Toast.LENGTH_LONG).show()
+                        Toast.makeText(activity, activity.getString(R.string.remote_name_exists, name), Toast.LENGTH_LONG).show()
                         askName(activity, remotePath, onChoice)
                     } else {
                         onChoice(name)
@@ -179,12 +180,12 @@ object RemoteEdit {
         null
     } catch (e: DavConflictException) {
         if (newName == null) {
-            "The file changed on the server in the meantime, nothing was overwritten"
+            activity.getString(R.string.remote_err_conflict)
         } else {
-            "\"$newName\" already exists in that folder, nothing was overwritten"
+            activity.getString(R.string.remote_err_exists, newName)
         }
     } catch (e: Exception) {
         RemoteLog.e("commit $remotePath", e)
-        "Upload failed: ${e.message}"
+        activity.getString(R.string.remote_err_upload, e.message)
     }
 }
