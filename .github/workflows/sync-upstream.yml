@@ -59,6 +59,7 @@ jobs:
                   fi
               env:
                   GH_TOKEN: ${{ github.token }}
+                  GH_REPO: ${{ github.repository }}
 
             - uses: actions/setup-java@v5
               if: steps.fetch.outputs.changed == 'true'
@@ -79,3 +80,4 @@ jobs:
                   gh workflow run release-fork.yml --ref webdav-remote
               env:
                   GH_TOKEN: ${{ github.token }}
+                  GH_REPO: ${{ github.repository }}
