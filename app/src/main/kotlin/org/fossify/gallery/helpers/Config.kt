@@ -612,6 +612,10 @@ class Config(context: Context) : BaseConfig(context) {
         get() = prefs.getBoolean(REMOTE_UPLOAD_UNMETERED_ONLY, true)
         set(value) = prefs.edit().putBoolean(REMOTE_UPLOAD_UNMETERED_ONLY, value).apply()
 
+    var remoteShowOrigin: Boolean
+        get() = prefs.getBoolean(REMOTE_SHOW_ORIGIN, true)
+        set(value) = prefs.edit().putBoolean(REMOTE_SHOW_ORIGIN, value).apply()
+
     var remoteUploadFolders: String
         get() = prefs.getString(REMOTE_UPLOAD_FOLDERS, "DCIM,Pictures")!!
         set(value) = prefs.edit().putString(REMOTE_UPLOAD_FOLDERS, value).apply()

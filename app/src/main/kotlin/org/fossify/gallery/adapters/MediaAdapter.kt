@@ -2,6 +2,7 @@ package org.fossify.gallery.adapters
 
 import org.fossify.gallery.remote.RemoteExifEdit
 import org.fossify.gallery.remote.RemoteMove
+import org.fossify.gallery.remote.RemoteOrigin
 import org.fossify.gallery.remote.RemoteProperties
 import org.fossify.gallery.remote.RemotePath
 import android.content.Intent
@@ -733,6 +734,7 @@ class MediaAdapter(
             }
 
             mediumCheck.beVisibleIf(isSelected)
+            RemoteOrigin.bind(activity, mediaItemHolder, medium, isSelected) { notifyDataSetChanged() }
             if (isSelected) {
                 mediumCheck.background?.applyColorFilter(properPrimaryColor)
                 mediumCheck.applyColorFilter(contrastColor)

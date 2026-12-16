@@ -1105,6 +1105,21 @@
             </RelativeLayout>
 
             <RelativeLayout
+                android:id="@+id/settings_remote_show_origin_holder"
+                style="@style/SettingsHolderSwitchStyle"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content">
+
+                <org.fossify.commons.views.MyMaterialSwitch
+                    android:id="@+id/settings_remote_show_origin"
+                    style="@style/SettingsSwitchStyle"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/remote_show_origin" />
+
+            </RelativeLayout>
+
+            <RelativeLayout
                 android:id="@+id/settings_remote_dedup_holder"
                 style="@style/SettingsHolderTextViewStyle"
                 android:layout_width="match_parent"

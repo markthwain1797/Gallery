@@ -105,4 +105,8 @@
     <string name="remote_exif_invalid_gps">Invalid coordinates: enter both values or none</string>
     <string name="remote_exif_saved">EXIF updated on the server</string>
     <string name="remote_exif_failed">Could not update EXIF: %1$s</string>
+    <string name="remote_show_origin">Show whether a photo is on this device, on the server or both</string>
+    <string name="remote_origin_local">Only on this device</string>
+    <string name="remote_origin_remote">Only on the server</string>
+    <string name="remote_origin_both">On this device and on the server</string>
 </resources>

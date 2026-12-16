@@ -31,6 +31,8 @@ data class SourceCount(val source: Int, val n: Int)
 
 data class PathSize(val path: String, val size: Long)
 
+data class NameSize(val name: String, val size: Long)
+
 @Dao
 interface RemoteMetaDao {
     @Query("SELECT * FROM remote_media WHERE parent_path = :parent")
@@ -50,6 +52,12 @@ interface RemoteMetaDao {
 
     @Query("SELECT full_path AS path, size AS size FROM media WHERE filename = :name COLLATE NOCASE AND full_path LIKE '/webdav~/%'")
     fun remoteByName(name: String): List<PathSize>
+
+    @Query("SELECT filename AS name, size AS size FROM media WHERE full_path LIKE '/webdav~/%' AND deleted_ts = 0")
+    fun remoteNameSizes(): List<NameSize>
+
+    @Query("SELECT filename AS name, size AS size FROM media WHERE full_path NOT LIKE '/webdav~/%' AND deleted_ts = 0")
+    fun localNameSizes(): List<NameSize>
 
     @Query("SELECT full_path FROM remote_media WHERE full_path LIKE :pattern")
     fun pathsOfAccount(pattern: String): List<String>

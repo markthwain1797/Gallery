@@ -1,5 +1,6 @@
 package org.fossify.gallery.activities
 
+import org.fossify.gallery.remote.RemoteOrigin
 import org.fossify.gallery.remote.RemoteSyncJobService
 import org.fossify.gallery.remote.RemoteSync
 import org.fossify.gallery.remote.RemoteSettingsUi
@@ -964,6 +965,13 @@ class SettingsActivity : SimpleActivity() {
                 .show()
         }
 
+        binding.settingsRemoteShowOrigin.isChecked = config.remoteShowOrigin
+        binding.settingsRemoteShowOriginHolder.setOnClickListener {
+            binding.settingsRemoteShowOrigin.toggle()
+            config.remoteShowOrigin = binding.settingsRemoteShowOrigin.isChecked
+            RemoteOrigin.invalidate()
+        }
+
         binding.settingsRemoteSyncNowHolder.setOnClickListener {
             toast(R.string.remote_syncing)
             RemoteSync.syncAllAsync(
@@ -1087,6 +1095,7 @@ class SettingsActivity : SimpleActivity() {
                 put(REMOTE_UPLOAD_FOLDERS, config.remoteUploadFolders)
                 put(REMOTE_UPLOAD_TARGET, config.remoteUploadTarget)
                 put(REMOTE_DEDUP_MODE, config.remoteDedupMode)
+                put(REMOTE_SHOW_ORIGIN, config.remoteShowOrigin)
             }
 
             exportSettings(configItems)
@@ -1248,6 +1257,7 @@ class SettingsActivity : SimpleActivity() {
                 REMOTE_UPLOAD_FOLDERS -> config.remoteUploadFolders = value.toString()
                 REMOTE_UPLOAD_TARGET -> config.remoteUploadTarget = value.toString()
                 REMOTE_DEDUP_MODE -> config.remoteDedupMode = value.toInt()
+                REMOTE_SHOW_ORIGIN -> config.remoteShowOrigin = value.toBoolean()
                 ALBUM_COVERS -> {
                     val existingCovers = config.parseAlbumCovers()
                     val existingCoverPaths = existingCovers.map { it.path }.toMutableList() as ArrayList<String>

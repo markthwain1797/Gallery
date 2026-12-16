@@ -13,6 +13,7 @@ This fork is not on Google Play or F-Droid. Releases are on the [Releases page](
 **Browsing**
 - Remote folders appear as albums, including subfolders; local folders are listed first, remote ones after them.
 - "All media" can include remote files. Server copies of photos that also exist locally can be hidden (match by name and size, or name only).
+- Origin badge on every thumbnail (grid and list): phone = only on this device, cloud = only on the server, cloud with a check mark = on both (same name and size). It can be switched off in the remote settings.
 - Incremental sync: a file is only re-read when its ETag changed. Syncing runs in a foreground service so large libraries are not cut off by Android.
 - Thumbnails are cached locally (about 512 px WebP, bounded). Originals are downloaded on demand into an LRU cache.
 - Videos stream over authenticated range requests, with seeking; they are never downloaded up front.
