@@ -46,7 +46,7 @@ This fork is not on Google Play or F-Droid. Releases are on the [Releases page](
 - Translations: English and German. Other languages fall back to English.
 
 ## Setup
-1. Install the APK from Releases. The release build has its own package name (`org.fossify.gallery.remote`), so it installs next to the original Fossify Gallery; accounts and settings are not shared between the two.
+1. Install the APK from Releases. The release build has the same package name as the original Fossify Gallery (`org.fossify.gallery`), so uninstall the original first (export your favorites in its settings if you use them). The debug build has a `.debug` suffix and installs next to the release build.
 2. Settings → Remote (WebDAV) → add an account: name, endpoint URL (`https://host/dav`), user, password and the root folders to show.
 3. Open the app; the first sync lists folders quickly, dates and GPS follow in the background.
 

@@ -88,8 +88,7 @@ android {
             }
         }
         release {
-            // the fork installs next to the original Fossify Gallery instead of clashing with it
-            applicationIdSuffix = ".remote"
+            // no applicationIdSuffix: Fossify Commons derives launcher-icon component names from the application id and only understands ".debug"
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(
