@@ -1,5 +1,6 @@
 package org.fossify.gallery.activities
 
+import org.fossify.gallery.search.SearchIndex
 import org.fossify.gallery.remote.RemoteTwins
 import org.fossify.gallery.remote.RemoteSyncJobService
 import org.fossify.gallery.remote.RemotePath
@@ -302,6 +303,7 @@ class MainActivity : SimpleActivity(), DirectoryOperationsListener {
         refreshMenuItems()
 
         RemoteSyncJobService.ensureScheduled(applicationContext)
+        SearchIndex.scheduleLocalIndexing(applicationContext)
         RemoteSync.syncAllAsync(
             applicationContext,
             onError = { msg -> runOnUiThread { toast(getString(R.string.remote_sync_failed, msg)) } },

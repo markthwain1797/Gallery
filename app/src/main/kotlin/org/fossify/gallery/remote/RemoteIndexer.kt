@@ -1,6 +1,8 @@
 package org.fossify.gallery.remote
 
 import org.fossify.gallery.R
+import org.fossify.gallery.search.DescriptionText
+import org.fossify.gallery.search.MediaText
 import android.content.Context
 import androidx.exifinterface.media.ExifInterface
 import android.media.MediaMetadataRetriever
@@ -176,6 +178,7 @@ class RemoteIndexer(private val context: Context, private val account: RemoteAcc
                 metaDao.insert(
                     meta.copy(exifChecked = true, latitude = r.lat, longitude = r.lon, dateSource = r.source)
                 )
+                db.MediaTextDao().upsert(MediaText(null, meta.path, r.text.orEmpty(), ""))
             }
         }
         if (metered) meteredBudget -= todo.size
@@ -191,6 +194,7 @@ class RemoteIndexer(private val context: Context, private val account: RemoteAcc
         val lon: Double? = null,
         val source: Int = SOURCE_MODIFIED,
         val error: String? = null,
+        val text: String? = null,
     )
 
     private fun readMeta(meta: RemoteMeta): MetaResult {
@@ -200,6 +204,7 @@ class RemoteIndexer(private val context: Context, private val account: RemoteAcc
             var taken: Long? = null
             var lat: Double? = null
             var lon: Double? = null
+            var text: String? = null
             when (typeOf(name)) {
                 TYPE_IMAGES -> {
                     try { // an unreadable EXIF block is "no EXIF", not a reason to retry forever
@@ -207,6 +212,7 @@ class RemoteIndexer(private val context: Context, private val account: RemoteAcc
                         if (exif != null) {
                             taken = exif.dateTimeOriginal ?: exif.dateTimeDigitized ?: exif.dateTime
                             exif.latLong?.let { lat = it[0]; lon = it[1] }
+                            text = DescriptionText.fromExif(exif)
                         }
                     } catch (e: Exception) {
                         if (e is DavException || e is java.net.SocketException || e is java.net.UnknownHostException ||
@@ -222,10 +228,10 @@ class RemoteIndexer(private val context: Context, private val account: RemoteAcc
             val nameDate = if (exifDate == null) dateFromName(name) else null
             val creation = if (exifDate == null && nameDate == null) creationDate(davPath) else null
             when {
-                exifDate != null -> MetaResult(true, exifDate, lat, lon, SOURCE_EXIF)
-                nameDate != null -> MetaResult(true, nameDate, lat, lon, SOURCE_NAME)
-                creation != null -> MetaResult(true, creation, lat, lon, SOURCE_CREATION)
-                else -> MetaResult(true, null, lat, lon, SOURCE_MODIFIED)
+                exifDate != null -> MetaResult(true, exifDate, lat, lon, SOURCE_EXIF, text = text)
+                nameDate != null -> MetaResult(true, nameDate, lat, lon, SOURCE_NAME, text = text)
+                creation != null -> MetaResult(true, creation, lat, lon, SOURCE_CREATION, text = text)
+                else -> MetaResult(true, null, lat, lon, SOURCE_MODIFIED, text = text)
             }
         } catch (e: DavException) {
             MetaResult(ok = e.code in 400..499, error = "HTTP ${e.code}")

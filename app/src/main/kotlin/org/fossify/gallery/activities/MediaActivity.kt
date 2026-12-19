@@ -1,5 +1,7 @@
 package org.fossify.gallery.activities
 
+import org.fossify.gallery.search.MediaSearch
+import org.fossify.gallery.search.SearchIndex
 import org.fossify.gallery.remote.RemoteTwins
 import org.fossify.gallery.remote.RemoteLog
 import org.fossify.gallery.remote.RemoteFileOps
@@ -438,9 +440,14 @@ class MediaActivity : SimpleActivity(), MediaOperationsListener {
     private fun searchQueryChanged(text: String) {
         ensureBackgroundThread {
             try {
-                val filtered = mMedia
-                    .filter { it is Medium && it.name.contains(text, true) } as ArrayList
-                filtered.sortBy { it is Medium && !it.name.startsWith(text, true) }
+                val query = MediaSearch.parse(text)
+                val index = SearchIndex.snapshot(applicationContext)
+                val filtered = mMedia.filter {
+                    it is Medium && MediaSearch.matches(
+                        query, it.name, SearchIndex.placeOf(it.path), index.descriptionOf(it.path, it.name, it.size), it.taken
+                    )
+                } as ArrayList
+                filtered.sortBy { it is Medium && !MediaSearch.nameStarts(query, it.name) }
                 val grouped = MediaFetcher(applicationContext).groupMedia(
                     media = filtered as ArrayList<Medium>, path = mPath
                 )

@@ -11,8 +11,10 @@ import org.fossify.gallery.interfaces.*
 import org.fossify.gallery.models.*
 import org.fossify.gallery.remote.RemoteMeta
 import org.fossify.gallery.remote.RemoteMetaDao
+import org.fossify.gallery.search.MediaText
+import org.fossify.gallery.search.MediaTextDao
 
-@Database(entities = [Directory::class, Medium::class, Widget::class, DateTaken::class, Favorite::class, RemoteMeta::class], version = 15)
+@Database(entities = [Directory::class, Medium::class, Widget::class, DateTaken::class, Favorite::class, RemoteMeta::class, MediaText::class], version = 16)
 abstract class GalleryDatabase : RoomDatabase() {
 
     abstract fun DirectoryDao(): DirectoryDao
@@ -26,6 +28,8 @@ abstract class GalleryDatabase : RoomDatabase() {
     abstract fun FavoritesDao(): FavoritesDao
 
     abstract fun RemoteMetaDao(): RemoteMetaDao
+
+    abstract fun MediaTextDao(): MediaTextDao
 
     companion object {
         private var db: GalleryDatabase? = null
@@ -47,6 +51,7 @@ abstract class GalleryDatabase : RoomDatabase() {
                             .addMigrations(MIGRATION_12_13)
                             .addMigrations(MIGRATION_13_14)
                             .addMigrations(MIGRATION_14_15)
+                            .addMigrations(MIGRATION_15_16)
                             .build()
                     }
                 }
@@ -110,6 +115,15 @@ abstract class GalleryDatabase : RoomDatabase() {
             override fun migrate(database: SupportSQLiteDatabase) {
                 database.execSQL("CREATE TABLE IF NOT EXISTS `remote_media` (`id` INTEGER PRIMARY KEY AUTOINCREMENT, `full_path` TEXT NOT NULL, `parent_path` TEXT NOT NULL, `etag` TEXT NOT NULL, `exif_checked` INTEGER NOT NULL, `latitude` REAL, `longitude` REAL)")
                 database.execSQL("CREATE UNIQUE INDEX `index_remote_media_full_path` ON `remote_media` (`full_path`)")
+            }
+        }
+
+        // search text: new table, and every server photo is read once more to pick up its description
+        private val MIGRATION_15_16 = object : Migration(15, 16) {
+            override fun migrate(database: SupportSQLiteDatabase) {
+                database.execSQL("CREATE TABLE IF NOT EXISTS `media_text` (`id` INTEGER PRIMARY KEY AUTOINCREMENT, `full_path` TEXT NOT NULL, `description` TEXT NOT NULL, `stamp` TEXT NOT NULL)")
+                database.execSQL("CREATE UNIQUE INDEX `index_media_text_full_path` ON `media_text` (`full_path`)")
+                database.execSQL("UPDATE remote_media SET exif_checked = 0")
             }
         }
 

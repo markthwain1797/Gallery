@@ -1,5 +1,7 @@
 package org.fossify.gallery.activities
 
+import org.fossify.gallery.search.MediaSearch
+import org.fossify.gallery.search.SearchIndex
 import android.content.Intent
 import android.os.Bundle
 import android.view.ViewGroup
@@ -97,8 +99,14 @@ class SearchActivity : SimpleActivity(), MediaOperationsListener {
     private fun textChanged(text: String) {
         ensureBackgroundThread {
             try {
-                val filtered = mAllMedia.filter { it is Medium && it.name.contains(text, true) } as ArrayList
-                filtered.sortBy { it is Medium && !it.name.startsWith(text, true) }
+                val query = MediaSearch.parse(text)
+                val index = SearchIndex.snapshot(applicationContext)
+                val filtered = mAllMedia.filter {
+                    it is Medium && MediaSearch.matches(
+                        query, it.name, SearchIndex.placeOf(it.path), index.descriptionOf(it.path, it.name, it.size), it.taken
+                    )
+                } as ArrayList
+                filtered.sortBy { it is Medium && !MediaSearch.nameStarts(query, it.name) }
                 val grouped = MediaFetcher(applicationContext).groupMedia(filtered as ArrayList<Medium>, "")
                 runOnUiThread {
                     if (grouped.isEmpty()) {
