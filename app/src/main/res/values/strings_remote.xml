@@ -14,7 +14,6 @@
     <string name="remote_upload_target_hint">Empty = first folder of the account + /_Upload</string>
     <string name="remote_upload_target_default">Default: first folder of the account + /_Upload</string>
     <string name="remote_dedup_off">Off</string>
-    <string name="remote_dedup_name_size">Same name and size</string>
     <string name="remote_dedup_name">Same name</string>
     <string name="remote_account_imported">Remote account imported: please enter its password in the remote settings</string>
     <string name="remote_syncing">Syncing...</string>

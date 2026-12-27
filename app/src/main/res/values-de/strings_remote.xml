@@ -14,7 +14,6 @@
     <string name="remote_upload_target_hint">Leer = erster Ordner des Kontos + /_Upload</string>
     <string name="remote_upload_target_default">Standard: erster Ordner des Kontos + /_Upload</string>
     <string name="remote_dedup_off">Aus</string>
-    <string name="remote_dedup_name_size">Gleicher Name und gleiche Größe</string>
     <string name="remote_dedup_name">Gleicher Name</string>
     <string name="remote_account_imported">Remote-Konto importiert: Bitte das Passwort in den Remote-Einstellungen eingeben</string>
     <string name="remote_syncing">Synchronisiere...</string>

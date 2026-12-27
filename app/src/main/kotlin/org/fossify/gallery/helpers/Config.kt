@@ -625,6 +625,6 @@ class Config(context: Context) : BaseConfig(context) {
         set(value) = prefs.edit().putString(REMOTE_UPLOAD_TARGET, value).apply()
 
     var remoteDedupMode: Int
-        get() = prefs.getInt(REMOTE_DEDUP_MODE, REMOTE_DEDUP_NAME_SIZE)
+        get() = if (prefs.getInt(REMOTE_DEDUP_MODE, REMOTE_DEDUP_NAME) == REMOTE_DEDUP_OFF) REMOTE_DEDUP_OFF else REMOTE_DEDUP_NAME
         set(value) = prefs.edit().putInt(REMOTE_DEDUP_MODE, value).apply()
 }

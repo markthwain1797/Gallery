@@ -20,7 +20,8 @@ object MediaSearch {
         }
     }
 
-    class Token(val text: String, val date: DateFacet?)
+    /** [alt] is the German spelling (ae, oe, ue) when it differs from [text], so that both "münchen" and "muenchen" are found. */
+    class Token(val text: String, val alt: String?, val date: DateFacet?)
 
     class Query(val tokens: List<Token>)
 
@@ -50,10 +51,33 @@ object MediaSearch {
         return MARKS.replace(Normalizer.normalize(lower, Normalizer.Form.NFD), "").replace("ß", "ss")
     }
 
+    /** Like [fold], but umlauts become ae, oe, ue. */
+    fun foldDe(s: String): String {
+        val lower = s.lowercase(Locale.ROOT)
+        if (lower.all { it.code < 128 }) return lower
+        return fold(lower.replace("ä", "ae").replace("ö", "oe").replace("ü", "ue"))
+    }
+
+    private fun token(text: String, date: DateFacet?): Token {
+        val plain = fold(text)
+        val german = foldDe(text)
+        return Token(plain, german.takeIf { it != plain }, date)
+    }
+
+    /** Folded text with both spellings, for looking words up in it. */
+    fun haystack(s: String): String {
+        val plain = fold(s)
+        val german = foldDe(s)
+        return if (plain == german) plain else plain + "\n" + german
+    }
+
+    fun contains(haystack: String, token: Token): Boolean =
+        haystack.contains(token.text) || (token.alt != null && haystack.contains(token.alt))
+
     fun parse(text: String): Query = Query(
         TOKEN.findAll(text).map { m ->
             val quoted = m.groups[1]?.value
-            if (quoted != null) Token(fold(quoted.trim()), null) else Token(fold(m.groupValues[2]), parseDate(m.groupValues[2]))
+            if (quoted != null) token(quoted.trim(), null) else token(m.groupValues[2], parseDate(m.groupValues[2]))
         }.filter { it.text.isNotEmpty() }.toList()
     )
 
@@ -76,17 +100,18 @@ object MediaSearch {
         return null
     }
 
+    /** [inDescription] answers whether a word occurs in the stored description text of the photo. */
     fun matches(
         query: Query,
         name: String,
         place: String,
-        description: String,
         taken: Long,
         zone: TimeZone = TimeZone.getDefault(),
+        inDescription: (Token) -> Boolean = { false },
     ): Boolean {
         if (query.tokens.isEmpty()) return true
-        val haystack = fold("$name\n$place\n$description")
-        return query.tokens.all { haystack.contains(it.text) || it.date?.matches(taken, zone) == true }
+        val haystack = haystack("$name\n$place")
+        return query.tokens.all { contains(haystack, it) || it.date?.matches(taken, zone) == true || inDescription(it) }
     }
 
     /** Files whose name starts with the first word come first. */

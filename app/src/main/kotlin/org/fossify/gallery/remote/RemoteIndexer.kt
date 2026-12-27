@@ -2,7 +2,10 @@ package org.fossify.gallery.remote
 
 import org.fossify.gallery.R
 import org.fossify.gallery.search.DescriptionText
+import org.fossify.gallery.search.ImageText
 import org.fossify.gallery.search.MediaText
+import org.fossify.gallery.search.XmpSniffer
+import org.fossify.gallery.search.XmpText
 import android.content.Context
 import androidx.exifinterface.media.ExifInterface
 import android.media.MediaMetadataRetriever
@@ -85,7 +88,7 @@ class RemoteIndexer(private val context: Context, private val account: RemoteAcc
             changed = true
             upserts += Medium(
                 id = null, name = entry.name, path = path, parentPath = dirPath,
-                modified = entry.modified, taken = entry.created.takeIf { it > 0 } ?: entry.modified,
+                modified = entry.modified, taken = old?.taken ?: entry.created.takeIf { it > 0 } ?: entry.modified,
                 size = entry.size, type = type,
                 videoDuration = 0, isFavorite = old?.isFavorite ?: false, deletedTS = 0L, mediaStoreId = 0L,
             )
@@ -174,11 +177,12 @@ class RemoteIndexer(private val context: Context, private val account: RemoteAcc
                     skipped++
                     continue
                 }
-                r.taken?.let { mediaDao.updateFavoriteDateTaken(meta.path, it) }
+                // server creation / modification dates change when a tool rewrites the file; only real photo dates replace the stored one
+                r.taken?.takeIf { r.source == SOURCE_EXIF || r.source == SOURCE_NAME }?.let { mediaDao.updateFavoriteDateTaken(meta.path, it) }
                 metaDao.insert(
                     meta.copy(exifChecked = true, latitude = r.lat, longitude = r.lon, dateSource = r.source)
                 )
-                db.MediaTextDao().upsert(MediaText(null, meta.path, r.text.orEmpty(), ""))
+                db.MediaTextDao().upsert(MediaText.of(meta.path, r.text.orEmpty(), ""))
             }
         }
         if (metered) meteredBudget -= todo.size
@@ -214,6 +218,10 @@ class RemoteIndexer(private val context: Context, private val account: RemoteAcc
                             exif.latLong?.let { lat = it[0]; lon = it[1] }
                             text = DescriptionText.fromExif(exif)
                         }
+                        when (val ext = name.substringAfterLast('.', "").lowercase(Locale.ROOT)) {
+                            "jpg", "jpeg", "png", "webp" -> text = DescriptionText.join(listOfNotNull(text, ImageText.read(RemoteSource(client, davPath), ext)))
+                            else -> text = withSniffedXmp(davPath, text)
+                        }
                     } catch (e: Exception) {
                         if (e is DavException || e is java.net.SocketException || e is java.net.UnknownHostException ||
                             e is java.net.SocketTimeoutException || e is javax.net.ssl.SSLException
@@ -238,6 +246,19 @@ class RemoteIndexer(private val context: Context, private val account: RemoteAcc
         } catch (e: Exception) {
             MetaResult(false, error = "${e.javaClass.simpleName}: ${e.message}")
         }
+    }
+
+    /** HEIC, AVIF and the like: the XMP packet sits at the start or the end of the file, so read both ends. */
+    private fun withSniffedXmp(davPath: String, text: String?): String? {
+        val size = client.stat(davPath)?.size ?: return text
+        val chunk = XmpSniffer.CHUNK
+        var xmp = XmpSniffer.find(client.readRange(davPath, 0, minOf(size, chunk.toLong()).toInt()))
+        if (xmp == null && size > chunk) {
+            val tailStart = maxOf(chunk.toLong(), size - chunk)
+            xmp = XmpSniffer.find(client.readRange(davPath, tailStart, (size - tailStart).toInt()))
+        }
+        if (xmp == null) return text
+        return DescriptionText.join(listOfNotNull(text, XmpText.extract(xmp)))
     }
 
     private fun isMetered(): Boolean = try {

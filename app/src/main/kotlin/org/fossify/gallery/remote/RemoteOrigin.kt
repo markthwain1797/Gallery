@@ -10,12 +10,11 @@ import android.widget.RelativeLayout
 import org.fossify.gallery.R
 import org.fossify.gallery.databases.GalleryDatabase
 import org.fossify.gallery.extensions.config
-import org.fossify.gallery.helpers.REMOTE_DEDUP_NAME
 import org.fossify.gallery.models.Medium
 
 /** Small corner badge on thumbnails: only on this device, only on the server, or both. */
 object RemoteOrigin {
-    private class Index(val local: Map<String, Set<Long>>, val remote: Map<String, Set<Long>>, val nameOnly: Boolean, val loadedAt: Long)
+    private class Index(val local: Set<String>, val remote: Set<String>, val loadedAt: Long)
 
     private const val TTL_MS = 30_000L
     private const val ENABLED_TTL_MS = 5_000L
@@ -51,7 +50,7 @@ object RemoteOrigin {
             badge.visibility = View.GONE
             return
         }
-        val kind = OriginRules.kindOf(RemotePath.isRemote(medium.path), medium.name, medium.size, idx.local, idx.remote, idx.nameOnly)
+        val kind = OriginRules.kindOf(RemotePath.isRemote(medium.path), medium.name, idx.local, idx.remote)
         val (icon, label) = when (kind) {
             OriginKind.LOCAL -> R.drawable.ic_origin_local to R.string.remote_origin_local
             OriginKind.REMOTE -> R.drawable.ic_origin_remote to R.string.remote_origin_remote
@@ -94,14 +93,13 @@ object RemoteOrigin {
                 try {
                     val dao = GalleryDatabase.getInstance(app).RemoteMetaDao()
                     val fresh = Index(
-                        local = OriginRules.index(dao.localNameSizes().map { it.name to it.size }),
-                        remote = OriginRules.index(dao.remoteNameSizes().map { it.name to it.size }),
-                        nameOnly = app.config.remoteDedupMode == REMOTE_DEDUP_NAME,
+                        local = OriginRules.index(dao.localNames()),
+                        remote = OriginRules.index(dao.remoteNames()),
                         loadedAt = SystemClock.elapsedRealtime(),
                     )
                     val old = index
                     index = fresh
-                    val changed = old == null || old.nameOnly != fresh.nameOnly || old.local != fresh.local || old.remote != fresh.remote
+                    val changed = old == null || old.local != fresh.local || old.remote != fresh.remote
                     if (changed) activity.runOnUiThread(onIndexReady)
                 } catch (e: Exception) {
                     RemoteLog.e("origin index", e)

@@ -12,18 +12,29 @@ This fork is not on Google Play or F-Droid. Releases are on the [Releases page](
 
 **Browsing**
 - Remote folders appear as albums, including subfolders; local folders are listed first, remote ones after them.
-- "All media" can include remote files. Server copies of photos that also exist locally can be hidden (match by name and size, or name only).
-- Origin badge on every thumbnail (grid and list): phone = only on this device, cloud = only on the server, cloud with a check mark = on both (same name and size). It can be switched off in the remote settings.
+- "All media" can include remote files. Server copies of photos that also exist locally can be hidden (matched by file name).
+- Origin badge on every thumbnail (grid and list): phone = only on this device, cloud = only on the server, cloud with a check mark = on both (same file name). It can be switched off in the remote settings.
 - Incremental sync: a file is only re-read when its ETag changed. Syncing runs in a foreground service so large libraries are not cut off by Android.
 - Thumbnails are cached locally (about 512 px WebP, bounded). Originals are downloaded on demand into an LRU cache.
 - Videos stream over authenticated range requests, with seeking; they are never downloaded up front.
 
 **Search**
-- The search field (folder view and "search all files") finds photos by file name, folder, description text and date taken. Several words must all match; use quotes for a phrase (`"new york"`). Accents and case do not matter (`zurich` finds Zürich).
-- Description text is read from the EXIF fields ImageDescription and UserComment and from the title, description, keywords and place fields of XMP. A photo on the device also finds the description of its server copy (same name and size).
+- The search field (folder view and "search all files") finds photos by file name, folder, description text and date taken. Several words must all match; use quotes for a phrase (`"new york"`). Accents and case do not matter, and German spellings work both ways (`muenchen` finds München and the other way round).
+- Description text is read from the image file itself, for every kind of image:
+  - JPEG: EXIF ImageDescription and UserComment, XMP (title, description, keywords, place fields).
+  - PNG: the text chunks Description, Comment, Title, Subject, Keywords and Caption, XMP, and the EXIF chunk.
+  - WebP: the EXIF and XMP blocks.
+  - HEIC, AVIF and others: EXIF and an XMP packet at the start or the end of the file.
+- Descriptions in the form `Keywords: …` / `Location: …` / `OCR: …` / `Faces: …` are searched by their content; the labels and face GUIDs are not searchable.
+- A photo on the device also finds the description of its copy on the server (same file name).
 - Dates: `2024`, `2024-05`, `2024-05-12`, `12.05.2024`, `12.5.`, `05/2024` and month names in English or German (`may`, `mai`, `märz`) match the date taken. They combine with words: `mai 2024 anna`.
-- Place: the folder name matches. For place names, write them into the description (a later service can do that); GPS coordinates are not searched.
-- Server photos are re-read once after updating to get their descriptions. Photos on the device are read in the background while the app is open.
+- Place: the folder name matches. For place names, write them into the description; GPS coordinates are not searched.
+- The texts are read when a server photo is indexed (again whenever the file changes on the server) and for photos on the device in the background while the app is open.
+
+**Tools that write metadata into the files**
+- A server file that changes is read again (new ETag). Descriptions written by a tool therefore show up in the search after the next sync.
+- File names, not sizes, decide whether a device photo and a server photo are the same (duplicate hiding, the origin badge and the question "this device, server or both"), because a tool may change the size.
+- The date taken of a photo stays as it was when only the file's modification or creation date changes. It is replaced when the file contains an EXIF date or the name contains a date. Tools should therefore keep or write DateTimeOriginal for photos that have none (and keep the modification time, for example `exiftool -P`).
 
 **Metadata**
 - Date taken from EXIF (JPEG and HEIC/HEIF, read from the first bytes of the file only), then from the file name (`IMG_2019…`, WhatsApp, Pixel, Unix-millisecond names), then from the server's creation date, then from the modification time.

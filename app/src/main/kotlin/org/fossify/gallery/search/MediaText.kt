@@ -15,10 +15,15 @@ data class MediaText(
     @PrimaryKey(autoGenerate = true) var id: Long?,
     @ColumnInfo(name = "full_path") var path: String,
     @ColumnInfo(name = "description") var description: String,
+    @ColumnInfo(name = "search_text") var searchText: String,
     @ColumnInfo(name = "stamp") var stamp: String,
-)
+) {
+    companion object {
+        fun of(path: String, description: String, stamp: String) = MediaText(null, path, description, SearchText.build(description), stamp)
+    }
+}
 
-data class TextRow(val path: String, val name: String, val size: Long, val text: String)
+data class TextHit(val path: String, val name: String)
 
 data class ToIndex(val path: String, val size: Long, val modified: Long)
 
@@ -39,8 +44,9 @@ interface MediaTextDao {
     fun localToIndex(limit: Int): List<ToIndex>
 
     @Query(
-        "SELECT t.full_path AS path, m.filename AS name, m.size AS size, t.description AS text FROM media_text t " +
-            "JOIN media m ON m.full_path = t.full_path WHERE t.description != '' AND m.deleted_ts = 0"
+        "SELECT t.full_path AS path, m.filename AS name FROM media_text t " +
+            "JOIN media m ON m.full_path = t.full_path " +
+            "WHERE m.deleted_ts = 0 AND (instr(t.search_text, :plain) > 0 OR instr(t.search_text, :german) > 0)"
     )
-    fun allTexts(): List<TextRow>
+    fun hits(plain: String, german: String): List<TextHit>
 }

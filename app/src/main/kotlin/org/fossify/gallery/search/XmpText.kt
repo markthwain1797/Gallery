@@ -16,7 +16,7 @@ object XmpText {
             val inner = m.groupValues[2]
             val items = Regex("<rdf:li\\b[^>]*>(.*?)</rdf:li>", RegexOption.DOT_MATCHES_ALL).findAll(inner).map { it.groupValues[1] }.toList()
             (if (items.isEmpty()) listOf(inner) else items).forEach { raw ->
-                val text = decode(TAGS.replace(raw, " ")).replace(Regex("\\s+"), " ").trim()
+                val text = decode(TAGS.replace(raw, " ")).lines().map { it.replace(Regex("[ \\t\\u000C]+"), " ").trim() }.filter { it.isNotEmpty() }.joinToString("\n")
                 if (text.isNotEmpty()) parts.add(text)
             }
         }

@@ -14,8 +14,10 @@ class MediaSearchTest {
     private fun at(y: Int, mo: Int, d: Int, h: Int = 12): Long =
         Calendar.getInstance(utc).apply { clear(); set(y, mo - 1, d, h, 0, 0) }.timeInMillis
 
-    private fun hit(query: String, name: String = "IMG_0001.jpg", place: String = "Camera", description: String = "", taken: Long = 0) =
-        MediaSearch.matches(MediaSearch.parse(query), name, place, description, taken, utc)
+    private fun hit(query: String, name: String = "IMG_0001.jpg", place: String = "Camera", description: String = "", taken: Long = 0): Boolean {
+        val stored = SearchText.build(description)
+        return MediaSearch.matches(MediaSearch.parse(query), name, place, taken, utc) { MediaSearch.contains(stored, it) }
+    }
 
     @Test
     fun emptyQueryMatchesEverything() = assertTrue(hit("   "))
@@ -40,6 +42,15 @@ class MediaSearchTest {
         assertTrue(hit("zurich", description = "Spaziergang in Zürich"))
         assertTrue(hit("ZÜRICH", description = "Spaziergang in Zurich"))
         assertTrue(hit("strasse", description = "Hauptstraße"))
+    }
+
+    @Test
+    fun germanSpellingWorksBothWays() {
+        assertTrue(hit("muenchen", description = "Location: Marienplatz, München"))
+        assertTrue(hit("münchen", description = "Location: Marienplatz, München"))
+        assertTrue(hit("munchen", description = "Location: Marienplatz, München"))
+        assertTrue(hit("fuer", description = "Keywords: Geschenk für Oma"))
+        assertFalse(hit("muenchen", description = "Location: Bonn"))
     }
 
     @Test
@@ -91,8 +102,8 @@ class MediaSearchTest {
     @Test
     fun dayBoundaryUsesTheGivenTimeZone() {
         val late = at(2024, 5, 12, 23)
-        assertTrue(MediaSearch.matches(MediaSearch.parse("2024-05-12"), "a", "", "", late, utc))
-        assertFalse(MediaSearch.matches(MediaSearch.parse("2024-05-12"), "a", "", "", late, TimeZone.getTimeZone("Pacific/Auckland")))
+        assertTrue(MediaSearch.matches(MediaSearch.parse("2024-05-12"), "a", "", late, utc))
+        assertFalse(MediaSearch.matches(MediaSearch.parse("2024-05-12"), "a", "", late, TimeZone.getTimeZone("Pacific/Auckland")))
     }
 
     @Test

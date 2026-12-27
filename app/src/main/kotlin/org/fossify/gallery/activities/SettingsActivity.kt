@@ -953,8 +953,8 @@ class SettingsActivity : SimpleActivity() {
 
         binding.settingsRemoteDedup.text = remoteDedupText()
         binding.settingsRemoteDedupHolder.setOnClickListener {
-            val labels = arrayOf(getString(R.string.remote_dedup_off), getString(R.string.remote_dedup_name_size), getString(R.string.remote_dedup_name))
-            val values = intArrayOf(REMOTE_DEDUP_OFF, REMOTE_DEDUP_NAME_SIZE, REMOTE_DEDUP_NAME)
+            val labels = arrayOf(getString(R.string.remote_dedup_off), getString(R.string.remote_dedup_name))
+            val values = intArrayOf(REMOTE_DEDUP_OFF, REMOTE_DEDUP_NAME)
             androidx.appcompat.app.AlertDialog.Builder(this)
                 .setTitle(R.string.remote_dedup)
                 .setSingleChoiceItems(labels, values.indexOf(config.remoteDedupMode)) { dialog, which ->
@@ -995,8 +995,7 @@ class SettingsActivity : SimpleActivity() {
 
     private fun remoteDedupText(): String = when (config.remoteDedupMode) {
         REMOTE_DEDUP_OFF -> getString(R.string.remote_dedup_off)
-        REMOTE_DEDUP_NAME -> getString(R.string.remote_dedup_name)
-        else -> getString(R.string.remote_dedup_name_size)
+        else -> getString(R.string.remote_dedup_name)
     }
 
     private fun setupExportSettings() {

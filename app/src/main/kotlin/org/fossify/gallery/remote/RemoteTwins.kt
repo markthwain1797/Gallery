@@ -6,9 +6,7 @@ import android.content.Context
 import androidx.appcompat.app.AlertDialog
 import org.fossify.gallery.databases.GalleryDatabase
 import org.fossify.gallery.extensions.config
-import org.fossify.gallery.helpers.REMOTE_DEDUP_NAME
 import org.fossify.gallery.helpers.REMOTE_DEDUP_OFF
-import java.io.File
 
 /** Local photos that also exist on the server ("twins"): delete or edit them locally, remotely or both. */
 object RemoteTwins {
@@ -39,11 +37,7 @@ object RemoteTwins {
             if (RemotePath.isRemote(path)) continue
             val candidates = dao.remoteByName(path.substringAfterLast('/'))
             if (candidates.isEmpty()) continue
-            val size = try { File(path).length() } catch (e: Exception) { 0L }
-            val twins = candidates
-                .filter { mode == REMOTE_DEDUP_NAME || size <= 0 || it.size <= 0 || it.size == size }
-                .map { it.path }
-            if (twins.isNotEmpty()) out[path] = twins
+            out[path] = candidates.map { it.path }
         }
         return out
     }

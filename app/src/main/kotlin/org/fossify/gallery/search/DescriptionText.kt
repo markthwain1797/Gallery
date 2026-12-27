@@ -4,7 +4,7 @@ import androidx.exifinterface.media.ExifInterface
 
 /** The free text a photo carries: EXIF description, user comment and the text fields of XMP. */
 object DescriptionText {
-    const val MAX_LENGTH = 4000
+    const val MAX_LENGTH = 100_000
 
     fun fromExif(exif: ExifInterface): String {
         val parts = LinkedHashSet<String>()
@@ -14,8 +14,12 @@ object DescriptionText {
         exif.getAttribute(ExifInterface.TAG_XMP)?.let { xmp ->
             XmpText.extract(xmp).split('\n').mapNotNull(::clean).forEach(parts::add)
         }
-        return parts.joinToString("\n").take(MAX_LENGTH)
+        return join(parts)
     }
+
+    /** One entry per line, without duplicates and empty lines, limited to [MAX_LENGTH] characters. */
+    fun join(parts: Collection<String>): String =
+        parts.flatMap { it.split('\n') }.mapNotNull(::clean).distinct().joinToString("\n").take(MAX_LENGTH)
 
     fun clean(raw: String?): String? = raw?.replace("\u0000", "")?.trim()?.takeIf { it.isNotEmpty() }
 }

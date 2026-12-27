@@ -288,5 +288,4 @@ const val REMOTE_DEDUP_MODE = "remote_dedup_mode"
 const val REMOTE_SHOW_ORIGIN = "remote_show_origin"
 
 const val REMOTE_DEDUP_OFF = 0
-const val REMOTE_DEDUP_NAME_SIZE = 1
 const val REMOTE_DEDUP_NAME = 2

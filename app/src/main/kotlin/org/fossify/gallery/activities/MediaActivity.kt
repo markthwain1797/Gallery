@@ -441,11 +441,11 @@ class MediaActivity : SimpleActivity(), MediaOperationsListener {
         ensureBackgroundThread {
             try {
                 val query = MediaSearch.parse(text)
-                val index = SearchIndex.snapshot(applicationContext)
+                val descriptions = SearchIndex.matcher(applicationContext, query)
                 val filtered = mMedia.filter {
-                    it is Medium && MediaSearch.matches(
-                        query, it.name, SearchIndex.placeOf(it.path), index.descriptionOf(it.path, it.name, it.size), it.taken
-                    )
+                    it is Medium && MediaSearch.matches(query, it.name, SearchIndex.placeOf(it.path), it.taken) { token ->
+                        descriptions.matches(token, it.path, it.name)
+                    }
                 } as ArrayList
                 filtered.sortBy { it is Medium && !MediaSearch.nameStarts(query, it.name) }
                 val grouped = MediaFetcher(applicationContext).groupMedia(

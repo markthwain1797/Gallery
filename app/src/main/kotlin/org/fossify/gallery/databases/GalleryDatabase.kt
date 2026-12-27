@@ -14,7 +14,7 @@ import org.fossify.gallery.remote.RemoteMetaDao
 import org.fossify.gallery.search.MediaText
 import org.fossify.gallery.search.MediaTextDao
 
-@Database(entities = [Directory::class, Medium::class, Widget::class, DateTaken::class, Favorite::class, RemoteMeta::class, MediaText::class], version = 16)
+@Database(entities = [Directory::class, Medium::class, Widget::class, DateTaken::class, Favorite::class, RemoteMeta::class, MediaText::class], version = 17)
 abstract class GalleryDatabase : RoomDatabase() {
 
     abstract fun DirectoryDao(): DirectoryDao
@@ -52,6 +52,7 @@ abstract class GalleryDatabase : RoomDatabase() {
                             .addMigrations(MIGRATION_13_14)
                             .addMigrations(MIGRATION_14_15)
                             .addMigrations(MIGRATION_15_16)
+                            .addMigrations(MIGRATION_16_17)
                             .build()
                     }
                 }
@@ -122,6 +123,16 @@ abstract class GalleryDatabase : RoomDatabase() {
         private val MIGRATION_15_16 = object : Migration(15, 16) {
             override fun migrate(database: SupportSQLiteDatabase) {
                 database.execSQL("CREATE TABLE IF NOT EXISTS `media_text` (`id` INTEGER PRIMARY KEY AUTOINCREMENT, `full_path` TEXT NOT NULL, `description` TEXT NOT NULL, `stamp` TEXT NOT NULL)")
+                database.execSQL("CREATE UNIQUE INDEX `index_media_text_full_path` ON `media_text` (`full_path`)")
+                database.execSQL("UPDATE remote_media SET exif_checked = 0")
+            }
+        }
+
+        // searchable text column; the stored texts are dropped and every photo is read again (more image formats are read now)
+        private val MIGRATION_16_17 = object : Migration(16, 17) {
+            override fun migrate(database: SupportSQLiteDatabase) {
+                database.execSQL("DROP TABLE IF EXISTS `media_text`")
+                database.execSQL("CREATE TABLE IF NOT EXISTS `media_text` (`id` INTEGER PRIMARY KEY AUTOINCREMENT, `full_path` TEXT NOT NULL, `description` TEXT NOT NULL, `search_text` TEXT NOT NULL, `stamp` TEXT NOT NULL)")
                 database.execSQL("CREATE UNIQUE INDEX `index_media_text_full_path` ON `media_text` (`full_path`)")
                 database.execSQL("UPDATE remote_media SET exif_checked = 0")
             }
