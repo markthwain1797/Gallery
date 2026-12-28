@@ -33,6 +33,7 @@ This fork is not on Google Play or F-Droid. Releases are on the [Releases page](
 
 **Tools that write metadata into the files**
 - A server file that changes is read again (new ETag). Descriptions written by a tool therefore show up in the search after the next sync.
+- Saving an edited image (crop, draw, filters) keeps the XMP, including the text fields and the elements of the indexing tool (`gidx:Done`, `gidx:Face`), in the new file, for JPEG and PNG. The complete XMP is carried over, including a JPEG's extended XMP (only a packet too large for a JPEG segment is reduced to the text fields and the tool's elements). Lossless rotation and "Edit EXIF" keep the whole XMP.
 - File names, not sizes, decide whether a device photo and a server photo are the same (duplicate hiding, the origin badge and the question "this device, server or both"), because a tool may change the size.
 - The date taken of a photo stays as it was when only the file's modification or creation date changes. It is replaced when the file contains an EXIF date or the name contains a date. Tools should therefore keep or write DateTimeOriginal for photos that have none (and keep the modification time, for example `exiftool -P`).
 

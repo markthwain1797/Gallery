@@ -2,6 +2,7 @@ package org.fossify.gallery.remote
 
 import org.fossify.gallery.R
 import org.fossify.gallery.search.DescriptionText
+import org.fossify.gallery.search.HeadCachedSource
 import org.fossify.gallery.search.ImageText
 import org.fossify.gallery.search.MediaText
 import org.fossify.gallery.search.XmpSniffer
@@ -212,14 +213,16 @@ class RemoteIndexer(private val context: Context, private val account: RemoteAcc
             when (typeOf(name)) {
                 TYPE_IMAGES -> {
                     try { // an unreadable EXIF block is "no EXIF", not a reason to retry forever
-                        val exif = if (isHeic(name)) HeicExif.read(client, davPath) else JpegExif.read(client, davPath)
+                        // the start of the file is fetched once and used for the dates and for the text
+                        val source = HeadCachedSource(RemoteSource(client, davPath), JpegExif.HEAD)
+                        val exif = if (isHeic(name)) HeicExif.read(client, davPath) else JpegExif.read(source)
                         if (exif != null) {
                             taken = exif.dateTimeOriginal ?: exif.dateTimeDigitized ?: exif.dateTime
                             exif.latLong?.let { lat = it[0]; lon = it[1] }
                             text = DescriptionText.fromExif(exif)
                         }
                         when (val ext = name.substringAfterLast('.', "").lowercase(Locale.ROOT)) {
-                            "jpg", "jpeg", "png", "webp" -> text = DescriptionText.join(listOfNotNull(text, ImageText.read(RemoteSource(client, davPath), ext)))
+                            "jpg", "jpeg", "png", "webp" -> text = DescriptionText.join(listOfNotNull(text, ImageText.read(source, ext)))
                             else -> text = withSniffedXmp(davPath, text)
                         }
                     } catch (e: Exception) {

@@ -7,12 +7,25 @@ package org.fossify.gallery.search
 object JpegText {
     private val EXIF = "Exif\u0000\u0000".toByteArray(Charsets.ISO_8859_1)
     private val XMP = "http://ns.adobe.com/xap/1.0/\u0000".toByteArray(Charsets.ISO_8859_1)
+    private val XMP_EXTENSION = "http://ns.adobe.com/xmp/extension/\u0000".toByteArray(Charsets.ISO_8859_1)
 
-    fun read(source: ByteSource): List<String> {
+    fun read(source: ByteSource): List<String> = walk(source).texts
+
+    /** The XMP packets themselves (usually one), for tools that want to carry them over. */
+    fun packets(source: ByteSource): List<String> = walk(source).packets
+
+    /** The segments of an "extended XMP" (whole segments with marker and length), which carry what does not fit the first packet. */
+    fun extensionSegments(source: ByteSource): List<ByteArray> = walk(source).extension
+
+    private class Found(val texts: List<String>, val packets: List<String>, val extension: List<ByteArray>)
+
+    private fun walk(source: ByteSource): Found {
         val src = HeadCachedSource(source)
         val soi = src.read(0, 2)
-        if (soi.size < 2 || soi[0] != 0xFF.toByte() || soi[1] != 0xD8.toByte()) return emptyList()
+        if (soi.size < 2 || soi[0] != 0xFF.toByte() || soi[1] != 0xD8.toByte()) return Found(emptyList(), emptyList(), emptyList())
         val out = ArrayList<String>()
+        val packets = ArrayList<String>()
+        val extension = ArrayList<ByteArray>()
         var pos = 2L
         for (i in 0 until 100) {
             val header = src.read(pos, 4)
@@ -31,7 +44,12 @@ object JpegText {
                 try {
                     when {
                         data.startsWith(EXIF) -> out += TiffText.read(data.copyOfRange(EXIF.size, data.size))
-                        data.startsWith(XMP) -> out += XmpText.extract(String(data, XMP.size, data.size - XMP.size, Charsets.UTF_8)).split('\n')
+                        data.startsWith(XMP_EXTENSION) -> extension += header.copyOf(4) + data
+                        data.startsWith(XMP) -> {
+                            val packet = String(data, XMP.size, data.size - XMP.size, Charsets.UTF_8)
+                            packets += packet
+                            out += XmpText.extract(packet).split('\n')
+                        }
                     }
                 } catch (e: Exception) {
                     // an unreadable block is "no text"
@@ -39,7 +57,7 @@ object JpegText {
             }
             pos += 2 + length
         }
-        return out.map { it.trim() }.filter { it.isNotEmpty() }
+        return Found(out.map { it.trim() }.filter { it.isNotEmpty() }, packets, extension)
     }
 
     private fun ByteArray.startsWith(prefix: ByteArray): Boolean =

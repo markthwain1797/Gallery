@@ -1,11 +1,12 @@
 package org.fossify.gallery.remote
 
 import androidx.exifinterface.media.ExifInterface
+import org.fossify.gallery.search.ByteSource
 import java.io.ByteArrayInputStream
 
 /** EXIF from the start of an image on the server. */
 object JpegExif {
-    private const val HEAD = 64 * 1024
+    const val HEAD = 64 * 1024
     private const val MAX_READ = 512 * 1024
 
     class Scan(val isJpeg: Boolean, val hasExif: Boolean, val exifEnd: Int, val reachedImageData: Boolean)
@@ -31,14 +32,17 @@ object JpegExif {
         return Scan(true, false, 0, false) // ran out of bytes before the image data started
     }
 
-    fun read(client: WebDavClient, davPath: String): ExifInterface? {
-        var bytes = client.readRange(davPath, 0, HEAD)
+    fun read(client: WebDavClient, davPath: String): ExifInterface? = read(RemoteSource(client, davPath))
+
+    /** [source] should serve the first [HEAD] bytes from a cache, so the text readers can reuse them. */
+    fun read(source: ByteSource): ExifInterface? {
+        var bytes = source.read(0, HEAD)
         var scan = scan(bytes)
         when {
-            scan.hasExif && scan.exifEnd > bytes.size -> bytes = client.readRange(davPath, 0, minOf(scan.exifEnd, MAX_READ))
+            scan.hasExif && scan.exifEnd > bytes.size -> bytes = source.read(0, minOf(scan.exifEnd, MAX_READ))
             scan.isJpeg && !scan.hasExif && !scan.reachedImageData && bytes.size >= HEAD -> {
                 // the first chunk was used up by other segments (ICC profile, XMP, ...): look further
-                bytes = client.readRange(davPath, 0, MAX_READ)
+                bytes = source.read(0, MAX_READ)
                 scan = scan(bytes)
             }
             scan.isJpeg && !scan.hasExif -> return null // no EXIF at all in this file

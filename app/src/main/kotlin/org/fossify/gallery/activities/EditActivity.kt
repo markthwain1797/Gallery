@@ -2,6 +2,8 @@ package org.fossify.gallery.activities
 
 import org.fossify.gallery.remote.RemoteTwins
 import org.fossify.gallery.remote.RemoteEdit
+import org.fossify.gallery.search.XmpCarry
+import org.fossify.gallery.search.XmpCarryIo
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Color
@@ -376,8 +378,11 @@ class EditActivity : BaseCropActivity() {
         }
     }
 
+    private var xmpToKeep: XmpCarry.Data? = null
+
     private fun setOldExif() {
         oldExif = readExif(uri!!)
+        xmpToKeep = XmpCarryIo.capture(this, uri!!)
     }
 
     private var alsoRemoteTwin: String? = null
@@ -966,6 +971,7 @@ class EditActivity : BaseCropActivity() {
         }
 
         writeExif(oldExif, file.toUri())
+        XmpCarryIo.restore(this, file.toUri(), xmpToKeep)
         setResult(RESULT_OK, intent)
 
         val remote = remotePath
@@ -1009,6 +1015,7 @@ class EditActivity : BaseCropActivity() {
                 bitmap.compress(getCompressionFormatFromUri(uri), quality, out)
                 out.flush()
                 writeExif(oldExif, uri)
+                XmpCarryIo.restore(this, uri, xmpToKeep)
 
                 runOnUiThread {
                     if (isCropCommit) {

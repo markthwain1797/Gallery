@@ -44,12 +44,11 @@ class HeadCachedSource(private val inner: ByteSource, private val headSize: Int 
 
     override fun read(offset: Long, count: Int): ByteArray {
         val end = offset + count
-        return if (end <= head.size) {
-            if (offset >= head.size) ByteArray(0) else head.copyOfRange(offset.toInt(), end.toInt())
-        } else if (head.size < headSize && offset >= head.size) {
-            ByteArray(0) // the file ended inside the head
-        } else {
-            inner.read(offset, count)
+        return when {
+            end <= head.size -> head.copyOfRange(offset.toInt(), end.toInt())
+            head.size < headSize -> // the file ends inside the head: everything is known
+                if (offset >= head.size) ByteArray(0) else head.copyOfRange(offset.toInt(), head.size)
+            else -> inner.read(offset, count)
         }
     }
 }

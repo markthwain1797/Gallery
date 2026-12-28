@@ -167,6 +167,21 @@ class ImageTextTest {
     }
 
     @Test
+    fun aFileSmallerThanTheHeadIsReadWithOneRequest() {
+        var reads = 0
+        val inner = object : ByteSource {
+            val data = ByteArray(5_000) { it.toByte() }
+            override val length: Long get() = data.size.toLong()
+            override fun read(offset: Long, count: Int): ByteArray { reads++; return ArraySource(data).read(offset, count) }
+        }
+        val cached = HeadCachedSource(inner)
+        assertEquals(5_000, cached.read(0, 65_536).size)
+        assertEquals(100, cached.read(4_900, 5_000).size)
+        assertEquals(0, cached.read(6_000, 10).size)
+        assertEquals(1, reads)
+    }
+
+    @Test
     fun theHeadCacheServesSmallReadsWithoutTheInnerSource() {
         var reads = 0
         val inner = object : ByteSource {

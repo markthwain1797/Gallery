@@ -17,7 +17,7 @@ object SearchIndex {
     private val LOCAL_EXTENSIONS = setOf("jpg", "jpeg", "png", "webp", "heic", "heif", "avif")
 
     /** Photos whose description contains one word, with their names so that the copy on the other side can be found too. */
-    private class WordHits(val paths: Set<String>, val remote: Set<String>, val local: Set<String>)
+    internal class WordHits(val paths: Set<String>, val remote: Set<String>, val local: Set<String>)
 
     class DescriptionMatcher internal constructor(private val hits: Map<String, WordHits>) {
         /** True if the photo, or its copy on the other side (device / server, same name), has the word in its description. */
