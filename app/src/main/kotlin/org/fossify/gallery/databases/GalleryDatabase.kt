@@ -14,7 +14,7 @@ import org.fossify.gallery.remote.RemoteMetaDao
 import org.fossify.gallery.search.MediaText
 import org.fossify.gallery.search.MediaTextDao
 
-@Database(entities = [Directory::class, Medium::class, Widget::class, DateTaken::class, Favorite::class, RemoteMeta::class, MediaText::class], version = 17)
+@Database(entities = [Directory::class, Medium::class, Widget::class, DateTaken::class, Favorite::class, RemoteMeta::class, MediaText::class], version = 18)
 abstract class GalleryDatabase : RoomDatabase() {
 
     abstract fun DirectoryDao(): DirectoryDao
@@ -53,6 +53,7 @@ abstract class GalleryDatabase : RoomDatabase() {
                             .addMigrations(MIGRATION_14_15)
                             .addMigrations(MIGRATION_15_16)
                             .addMigrations(MIGRATION_16_17)
+                            .addMigrations(MIGRATION_17_18)
                             .build()
                     }
                 }
@@ -134,6 +135,14 @@ abstract class GalleryDatabase : RoomDatabase() {
                 database.execSQL("DROP TABLE IF EXISTS `media_text`")
                 database.execSQL("CREATE TABLE IF NOT EXISTS `media_text` (`id` INTEGER PRIMARY KEY AUTOINCREMENT, `full_path` TEXT NOT NULL, `description` TEXT NOT NULL, `search_text` TEXT NOT NULL, `stamp` TEXT NOT NULL)")
                 database.execSQL("CREATE UNIQUE INDEX `index_media_text_full_path` ON `media_text` (`full_path`)")
+                database.execSQL("UPDATE remote_media SET exif_checked = 0")
+            }
+        }
+
+        // stored texts had garbled umlauts: drop them and read every photo again
+        private val MIGRATION_17_18 = object : Migration(17, 18) {
+            override fun migrate(database: SupportSQLiteDatabase) {
+                database.execSQL("DELETE FROM media_text")
                 database.execSQL("UPDATE remote_media SET exif_checked = 0")
             }
         }

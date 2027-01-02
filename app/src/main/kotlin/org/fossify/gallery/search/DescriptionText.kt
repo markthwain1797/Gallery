@@ -11,7 +11,8 @@ object DescriptionText {
         listOf(ExifInterface.TAG_IMAGE_DESCRIPTION, ExifInterface.TAG_USER_COMMENT).forEach { tag ->
             clean(exif.getAttribute(tag))?.let(parts::add)
         }
-        exif.getAttribute(ExifInterface.TAG_XMP)?.let { xmp ->
+        // getAttribute() would decode the XMP packet as ASCII and garble umlauts; it is UTF-8
+        exif.getAttributeBytes(ExifInterface.TAG_XMP)?.let { String(it, Charsets.UTF_8) }?.let { xmp ->
             XmpText.extract(xmp).split('\n').mapNotNull(::clean).forEach(parts::add)
         }
         return join(parts)
