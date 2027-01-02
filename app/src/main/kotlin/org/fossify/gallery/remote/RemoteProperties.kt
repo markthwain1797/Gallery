@@ -32,6 +32,19 @@ object RemoteProperties {
         }.start()
     }
 
+    /** Extra dialog for a photo on the device whose server copy has a text; does nothing otherwise. */
+    fun showServerDescription(activity: Activity, path: String) {
+        Thread {
+            val text = GalleryDatabase.getInstance(activity.applicationContext).MediaTextDao()
+                .serverDescription(path.substringAfterLast('/')) ?: return@Thread
+            activity.runOnUiThread {
+                if (!activity.isFinishing && !activity.isDestroyed) {
+                    display(activity, Info(listOf(activity.getString(R.string.remote_prop_description) to text), null))
+                }
+            }
+        }.start()
+    }
+
     fun showOnMap(activity: Activity, path: String) {
         Thread {
             val gps = try {
@@ -102,6 +115,8 @@ object RemoteProperties {
                 exif.latLong?.let { gps = it[0] to it[1] }
             }
         }
+        db.MediaTextDao().description(path)?.takeIf { it.isNotBlank() }
+            ?.let { rows += activity.getString(R.string.remote_prop_description) to it }
         gps?.let { rows += "GPS" to "%.5f, %.5f".format(it.first, it.second) }
         return Info(rows, gps)
     }

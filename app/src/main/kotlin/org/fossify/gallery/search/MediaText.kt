@@ -49,4 +49,15 @@ interface MediaTextDao {
             "WHERE m.deleted_ts = 0 AND (instr(t.search_text, :plain) > 0 OR instr(t.search_text, :german) > 0)"
     )
     fun hits(plain: String, german: String): List<TextHit>
+
+    @Query("SELECT description FROM media_text WHERE full_path = :path")
+    fun description(path: String): String?
+
+    /** The text of the server copy of a photo on the device (copies are matched by name). */
+    @Query(
+        "SELECT t.description FROM media_text t JOIN media m ON m.full_path = t.full_path " +
+            "WHERE m.filename = :name COLLATE NOCASE AND m.full_path LIKE '/webdav~/%' " +
+            "AND m.deleted_ts = 0 AND t.description != '' LIMIT 1"
+    )
+    fun serverDescription(name: String): String?
 }

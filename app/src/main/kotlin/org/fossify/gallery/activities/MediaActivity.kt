@@ -1,5 +1,6 @@
 package org.fossify.gallery.activities
 
+import org.fossify.gallery.remote.RemoteSync
 import org.fossify.gallery.search.MediaSearch
 import org.fossify.gallery.search.SearchIndex
 import org.fossify.gallery.remote.RemoteTwins
@@ -169,7 +170,14 @@ class MediaActivity : SimpleActivity(), MediaOperationsListener {
             mAllowPickingMultiple = getBooleanExtra(Intent.EXTRA_ALLOW_MULTIPLE, false)
         }
 
-        binding.mediaRefreshLayout.setOnRefreshListener { getMedia() }
+        binding.mediaRefreshLayout.setOnRefreshListener {
+            getMedia()
+            RemoteSync.syncAllAsync(
+                applicationContext, force = true,
+                onError = { msg -> runOnUiThread { toast(getString(R.string.remote_sync_failed, msg)) } },
+                onChanged = { runOnUiThread { if (!isDestroyed) getMedia() } },
+            )
+        }
         try {
             mPath = intent.getStringExtra(DIRECTORY) ?: ""
         } catch (e: Exception) {

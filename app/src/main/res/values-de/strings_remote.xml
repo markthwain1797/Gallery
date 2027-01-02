@@ -108,4 +108,5 @@
     <string name="remote_origin_local">Nur auf diesem Gerät</string>
     <string name="remote_origin_remote">Nur auf dem Server</string>
     <string name="remote_origin_both">Auf diesem Gerät und auf dem Server</string>
+    <string name="remote_prop_description">Beschreibung</string>
 </resources>

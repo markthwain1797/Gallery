@@ -239,7 +239,14 @@ class MainActivity : SimpleActivity(), DirectoryOperationsListener {
             padBottomImeAndSystem = listOf(binding.directoriesGrid)
         )
 
-        binding.directoriesRefreshLayout.setOnRefreshListener { getDirectories() }
+        binding.directoriesRefreshLayout.setOnRefreshListener {
+            getDirectories()
+            RemoteSync.syncAllAsync(
+                applicationContext, force = true,
+                onError = { msg -> runOnUiThread { toast(getString(R.string.remote_sync_failed, msg)) } },
+                onChanged = { runOnUiThread { if (!isDestroyed) refreshItems() } },
+            )
+        }
         storeStateVariables()
         checkWhatsNewDialog()
         setupLatestMediaId()

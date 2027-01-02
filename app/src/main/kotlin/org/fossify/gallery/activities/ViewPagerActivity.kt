@@ -993,6 +993,7 @@ class ViewPagerActivity : BaseViewerActivity(), ViewPager.OnPageChangeListener, 
                 RemoteProperties.show(this, getCurrentPath())
             } else {
                 PropertiesDialog(this, getCurrentPath(), false)
+                RemoteProperties.showServerDescription(this, getCurrentPath())
             }
         }
     }
